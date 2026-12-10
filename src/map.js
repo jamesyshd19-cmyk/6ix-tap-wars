@@ -1,5 +1,6 @@
 import { GEO, project } from './geography.js';
 import { TEAMS } from './copy.js';
+import { boroughLines } from './border-lines.js';
 
 const names = new Map(TEAMS.map(team => [team.id,team.name]));
 const colors = new Map(Object.entries({
@@ -39,7 +40,10 @@ export function renderMap(teams = [], {winner,loser,phase,previousOwners} = {}) 
   const owners = new Map(teams.filter(team => colors.has(team.owner)).map(team => [team.id,team.owner]));
   const labels = [];
   const summary = [];
-  const land = GEO.map(({id,path,cx,cy}) => {
+  // Paint, tap targets and wipes share the shoreline baked into the terrain.
+  const {outlines,borders,limits} = boroughLines();
+  const land = GEO.map(({id,cx,cy}) => {
+    const path = outlines[id];
     const owner = owners.get(id) ?? id;
     const name = names.get(id);
     const held = owner !== id;
@@ -55,12 +59,15 @@ export function renderMap(teams = [], {winner,loser,phase,previousOwners} = {}) 
       <text x="2" y="3" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#fff7dd">${text}</text>${held ? `<g transform="translate(0 6)"><rect x="-7" width="14" height="8" fill="${paint}"/><text y="7" text-anchor="middle" font-family="monospace" font-size="7" font-weight="bold" fill="#182c30">${codes[owner]}</text></g>` : ''}</g>`);
     const wipe = changed ? `<path class="capture-wipe" d="${path}" fill-rule="evenodd" fill="${colors.get(loser)}" opacity=".72"/>` : '';
     return `<path id="land-${id}" d="${path}" data-borough="${id}" class="${held ? 'captured' : ''}" fill-rule="evenodd"
-      fill="${paint}" fill-opacity="${held ? '.32' : '.16'}" stroke="#37473d" stroke-width="1.6" stroke-linejoin="round">
-      <title>${name} · ${names.get(owner)}</title></path>
-      <path d="${path}" pointer-events="none" fill="none" stroke="${paint}" stroke-width=".85"/>${wipe}`;
+      fill="${paint}" fill-opacity="${held ? '.32' : '.16'}"><title>${name} · ${names.get(owner)}</title></path>${wipe}`;
   }).join('');
+  // Each shared border is drawn once, on the art's pixel grid. The second copy of each
+  // line keeps it one screen pixel wide when the map is zoomed out.
+  const line = (d,opacity) => `<g fill="none" stroke="#33443a" opacity="${opacity}" pointer-events="none">
+    <path d="${d}" stroke-width=".5"/><path d="${d}" stroke-width="1" vector-effect="non-scaling-stroke"/></g>`;
+  const edges = line(borders,.72) + line(limits,.38);
   const lake = project(-79.34,43.598);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="100%" role="img" aria-label="Toronto territory map. ${summary.join('. ')}." shape-rendering="crispEdges">
-    ${terrain}${land}<g pointer-events="none">${buildings}${labels.join('')}
+    ${terrain}${land}${edges}<g pointer-events="none">${buildings}${labels.join('')}
     <text x="${lake[0]}" y="${lake[1]}" text-anchor="middle" fill="#446a68" font-family="monospace" font-size="9" font-weight="bold" letter-spacing="2">LAKE ONTARIO</text></g></svg>`;
 }

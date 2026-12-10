@@ -1,28 +1,7 @@
-// Generalized WGS84 control points, west to east along the Lake Ontario shore.
-// Waterfront reference: https://trca.ca/conservation/watershed-management/lake-ontario-waterfront/
-const coast = [
-  [-80,43.35],[-79.73,43.47],[-79.64,43.543],[-79.585,43.567],[-79.545,43.581],
-  [-79.536,43.584],[-79.52,43.589],[-79.511,43.586],[-79.509,43.593],
-  [-79.494,43.598],[-79.489,43.613],[-79.479,43.618],[-79.474,43.613],
-  [-79.471,43.619],[-79.469,43.617],[-79.466,43.63],[-79.459,43.636],
-  [-79.447,43.638],[-79.431,43.634],[-79.42,43.631],[-79.418,43.627],
-  [-79.406,43.631],[-79.398,43.634],[-79.395,43.633],[-79.391,43.636],
-  [-79.381,43.638],[-79.375,43.64],[-79.366,43.643],[-79.359,43.644],
-  [-79.357,43.639],[-79.345,43.636],[-79.348,43.629],[-79.343,43.628],
-  [-79.35,43.622],[-79.346,43.62],[-79.352,43.616],[-79.344,43.617],
-  [-79.327,43.632],[-79.322,43.643],[-79.312,43.651],[-79.308,43.658],
-  [-79.299,43.661],[-79.293,43.668],[-79.28,43.671],[-79.266,43.679],
-  [-79.249,43.688],[-79.233,43.701],[-79.225,43.704],[-79.22,43.705],
-  [-79.219,43.711],[-79.203,43.72],[-79.193,43.735],[-79.169,43.747],
-  [-79.148,43.756],[-79.14,43.762],[-79.123,43.772],[-79.108,43.784],
-  [-79.079,43.805],[-79.061,43.809],[-79.045,43.812],[-78.8,43.847],
-];
+import { band, cellOutline, isLand, isWater } from './border-lines.js';
 
-const islands = [
-  [[-79.411,43.627],[-79.403,43.631],[-79.393,43.628],[-79.388,43.621],[-79.398,43.614],[-79.405,43.616]],
-  [[-79.397,43.613],[-79.389,43.62],[-79.384,43.617],[-79.377,43.622],[-79.368,43.621],[-79.36,43.63],[-79.35,43.633],[-79.357,43.622],[-79.372,43.615],[-79.387,43.612]],
-  [[-79.385,43.623],[-79.378,43.626],[-79.375,43.623],[-79.381,43.62]],
-];
+// The coastline, islands and harbour come from the shared land grid in border-lines.js,
+// which is also the edge of the borough paint on the live map.
 
 // Humber, West Don, East Don and Rouge, ordered upstream to downstream.
 const rivers = [
@@ -131,8 +110,6 @@ export function cityTerrain(project, {overview = false} = {}) {
     const p = project(lon, lat);
     return [Number((p.x ?? p[0]).toFixed(2)), Number((p.y ?? p[1]).toFixed(2))];
   };
-  const point = coords => xy(coords).join(' ');
-  const line = coords => 'M' + coords.map(point).join('L');
   const smooth = coords => {
     const points = coords.map(xy);
     let d = 'M' + points[0].join(' ');
@@ -142,8 +119,11 @@ export function cityTerrain(project, {overview = false} = {}) {
     }
     return d + 'L' + points.at(-1).join(' ');
   };
-  const shore = line(coast);
-  const land = shore + 'L' + point([-78.8,44.5]) + 'L' + point([-80,44.5]) + 'Z';
+  const land = cellOutline(isLand);
+  // Pale shallows offshore and a sandy beach just inside the shoreline, on the same pixels.
+  const shallows = cellOutline(Boolean, band(isWater, isLand, 2.6));
+  const beach = cellOutline(Boolean, band(isLand, isWater, 3.2));
+  const waterline = cellOutline(Boolean, band(isLand, isWater, 1));
   const channels = rivers.map(smooth).join('');
   const roads = routes.map(smooth).join('');
   // The street texture fades into pasture around the urban core.
@@ -200,11 +180,11 @@ export function cityTerrain(project, {overview = false} = {}) {
     return `<text x="${Math.min(640-margin,Math.max(margin,x))}" y="${Math.min(350,Math.max(13,y))}">${name}</text>`;
   }).join('');
   return `<g class="city-terrain" aria-hidden="true" pointer-events="none">
-    <defs>${defs}<clipPath id="ct-frame"><rect width="640" height="360"/></clipPath><path id="ct-land" d="${land}"/><clipPath id="ct-landclip"><use href="#ct-land"/></clipPath><path id="ct-rivers" d="${channels}"/><path id="ct-roads" d="${roads}"/>${Object.entries(suburbArt).map(([id,art]) => `<g id="ct-s-${id}" stroke="#5d5348" stroke-width=".45" stroke-linejoin="round">${art}</g>`).join('')}</defs>
+    <defs>${defs}<clipPath id="ct-frame"><rect width="640" height="360"/></clipPath><path id="ct-land" d="${land}" fill-rule="evenodd"/><clipPath id="ct-landclip"><use href="#ct-land" clip-rule="evenodd"/></clipPath><path id="ct-rivers" d="${channels}"/><path id="ct-roads" d="${roads}"/>${Object.entries(suburbArt).map(([id,art]) => `<g id="ct-s-${id}" stroke="#5d5348" stroke-width=".45" stroke-linejoin="round">${art}</g>`).join('')}</defs>
     <g clip-path="url(#ct-frame)"><rect width="640" height="360" fill="url(#ct-lake)"/><rect width="640" height="360" fill="url(#ct-wave)"/>
-    <path d="${shore}" fill="none" stroke="#ccebd1" stroke-width="9"/><use href="#ct-land" fill="url(#ct-turf)" stroke="#e7d19b" stroke-width="3"/>
-    ${islands.map(coords => `<path d="${line(coords)}Z" fill="#a6c581" stroke="#efd9a4" stroke-width="1.4" stroke-linejoin="round"/>`).join('')}
+    <path d="${shallows}" fill="#c4e8d2" fill-rule="evenodd"/><use href="#ct-land" fill="url(#ct-turf)"/>
     <g clip-path="url(#ct-landclip)"><rect width="640" height="360" fill="url(#ct-meadow)"/><path d="${urban}" fill="url(#ct-block)" opacity="${overview ? .18 : .54}"/>
+    <path d="${beach}" fill="#eccf8f" fill-rule="evenodd"/><path d="${waterline}" fill="#d5b97f" fill-rule="evenodd"/>
     <g fill="none" stroke-linejoin="round" stroke-linecap="round"><use href="#ct-rivers" stroke="#94b978" stroke-width="9"/><use href="#ct-rivers" stroke="#719f77" stroke-width="4.4"/><use href="#ct-rivers" stroke="#90cccc" stroke-width="2.8"/><use href="#ct-rivers" stroke="#c2e3d0" stroke-width=".75"/></g>
     ${overview ? '' : runways}${copses.join('')}${trees.sort((a,b)=>a.y-b.y).map(tree=>tree.tag).join('')}
     <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${overview ? '' : sideRoads.map(smooth).join('')}" stroke="#b3a584" stroke-width="2"/><path d="${overview ? '' : sideRoads.map(smooth).join('')}" stroke="#eee3bb" stroke-width="1.1"/><path d="${lanes.join('')}" stroke="#d3c59d" stroke-width="3.2"/><use href="#ct-roads" stroke="#a39172" stroke-width="2.7"/><use href="#ct-roads" stroke="#f6e4b1" stroke-width="1.7"/></g>
