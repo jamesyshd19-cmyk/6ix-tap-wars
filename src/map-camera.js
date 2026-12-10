@@ -8,6 +8,11 @@ const STEP = 1.5;
 const PAN = 0.2; // share of the visible view moved by one arrow key press
 const DRAG_PX = 8; // movement below this is still a tap
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// Names grow far slower than the map, so they stay legible without covering the streets:
+// on screen a name is zoom ** LABEL_GROWTH times its full-map size (1.19x at 2x, 1.41x at 4x).
+const LABEL_GROWTH = 0.25;
+const LABEL_MIN_PX = 11; // smallest name text on screen once zoomed, for narrow phones
+const LABEL_FONT = 10; // font-size of a borough name in map units, as map.js draws it
 
 const bound = new WeakSet();
 
@@ -46,6 +51,16 @@ export function bindMapCamera() {
     return fullViews.get(svg);
   }
 
+  // Share of its full size that each label is drawn at. Never larger than the full map draws it.
+  function labelScale(svg, w, h) {
+    if (zoom === 1) return 1;
+    const box = svg.getBoundingClientRect();
+    const fit = Math.min(box.width / w, box.height / h); // screen px per unit at 1x
+    let scale = zoom ** (LABEL_GROWTH - 1);
+    if (fit > 0) scale = Math.max(scale, LABEL_MIN_PX / (LABEL_FONT * fit * zoom));
+    return Math.min(1, scale);
+  }
+
   function apply() {
     const half = 0.5 / zoom;
     cx = Math.min(1 - half, Math.max(half, cx));
@@ -55,6 +70,10 @@ export function bindMapCamera() {
     if (svg) {
       const [x, y, w, h] = fullView(svg);
       svg.setAttribute('viewBox', [x + (cx - half) * w, y + (cy - half) * h, w / zoom, h / zoom].join(' '));
+      // Each .map-label is drawn around 0 0, its territory anchor, so it shrinks in place.
+      // An attribute, not CSS, so every browser scales it about that same point.
+      const scale = `scale(${labelScale(svg, w, h).toFixed(3)})`;
+      for (const label of svg.querySelectorAll('.map-label')) label.setAttribute('transform', scale);
     }
 
     wrap.classList.toggle('is-zoomed', zoom > 1);
@@ -150,5 +169,7 @@ export function bindMapCamera() {
 
   // A rerender drops in a fresh full-map SVG; this restores the view before paint.
   new MutationObserver(apply).observe(map, { childList: true });
+  // Label size depends on how large the map is drawn on screen.
+  new ResizeObserver(() => apply()).observe(map);
   apply();
 }

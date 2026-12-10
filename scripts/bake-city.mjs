@@ -3,16 +3,22 @@
 // absolute package directory. Set PLAYWRIGHT_CHANNEL=chrome to use local Chrome
 // instead of Playwright's installed Chromium. No dev server is required.
 // Display these PNGs with image-rendering: pixelated when scaling above native size.
+// Set BAKE_OUT to a directory to write scratch renders there instead of src/art/.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cityTerrain } from '../src/city-terrain.js';
 import { cityBuildings } from '../src/city-buildings.js';
 import { downtownFootprints } from '../src/downtown-footprints.js';
-import { project } from '../src/geography.js';
+import { GEO, project } from '../src/geography.js';
+import { TEAMS } from '../src/copy.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const output = new URL('../src/art/', import.meta.url);
+const output = process.env.BAKE_OUT
+  ? pathToFileURL(resolve(process.env.BAKE_OUT) + '/')
+  : new URL('../src/art/', import.meta.url);
 
 // Runs inside Chromium so decoding, rasterizing, and PNG encoding share one canvas.
 async function renderLayer({ artwork, width, height }) {
@@ -106,19 +112,63 @@ async function renderLayer({ artwork, width, height }) {
   return canvas.toDataURL('image/png').split(',')[1];
 }
 
+// Runs inside Chromium: the map-unit box of each curated landmark drawing.
+function landmarkBoxes(artwork) {
+  document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"
+    viewBox="0 0 640 360" style="position:absolute;left:0;top:0">${artwork}</svg>`;
+  return [...document.querySelectorAll('.vignette, [data-vignette]')].map(element => {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    return [left, top, right, bottom];
+  });
+}
+
+// Borough name plates as map.js draws them at full size (the camera only ever shrinks them),
+// including the two-letter owner badge underneath.
+const NAMES = new Map(TEAMS.map(team => [team.id, team.name]));
+const labelBoxes = GEO.map(({ id, cx, cy }) => {
+  const x = id === 'etobicoke' ? cx - 14 : cx;
+  const y = id === 'york' ? cy - 5 : cy;
+  const half = Math.round(NAMES.get(id).length * 6.15 + 11) / 2;
+  return [x - half, y - 6, x + half, y + 14];
+});
+
+// Real downtown footprints are kept only where they stand clearly apart from every landmark
+// and label: a footprint with any corner inside a guarded zone is dropped, because
+// downtownFootprints skips buildings that do not project. Zones are padded by GAP, plus the
+// tallest extrusion (13 units, rising from ground below a zone) and the shadow cast down-right.
+const GAP = 4;
+function clearOf(zones) {
+  const guarded = zones.map(([left, top, right, bottom]) =>
+    [left - GAP - 8, top - GAP - 4, right + GAP, bottom + GAP + 13]);
+  return (lon, lat) => {
+    const point = project(lon, lat);
+    if (!point) return point;
+    const [x, y] = point;
+    return guarded.some(([left, top, right, bottom]) => x > left && x < right && y > top && y < bottom)
+      ? null
+      : point;
+  };
+}
+
 const channel = process.env.PLAYWRIGHT_CHANNEL;
 const browser = await chromium.launch(channel ? { channel } : {});
 try {
   const page = await browser.newPage({ offline: true });
+  // Both zoom levels share one sparse set of curated landmarks, so zooming in sharpens the
+  // same city instead of swapping in a wall of towers. Detail is drawn at twice the density.
+  const landmarks = cityBuildings(project, { overview: true });
+  const zones = [...await page.evaluate(landmarkBoxes, landmarks), ...labelBoxes];
+  const footprints = downtownFootprints(clearOf(zones));
+  const kept = (footprints.match(/stroke-width="\.14"/g) ?? []).length;
+  console.log(`detail: ${kept} downtown footprints clear of ${zones.length} landmarks and labels`);
   const layers = [];
   for (const { name, width, height, overview } of [
     { name: 'overview', width: 480, height: 270, overview: true },
     { name: 'detail', width: 960, height: 540, overview: false },
   ]) {
-    const footprints = overview ? '' : downtownFootprints(project);
     for (const [layer, artwork] of [
       ['terrain', cityTerrain(project, { overview })],
-      ['buildings', footprints + cityBuildings(project, { overview })],
+      ['buildings', (overview ? '' : footprints) + landmarks],
     ]) {
       const png = await page.evaluate(renderLayer, { artwork, width, height });
       layers.push({ filename: `${layer}-${name}.png`, png: Buffer.from(png, 'base64') });
@@ -127,7 +177,7 @@ try {
   await mkdir(output, { recursive: true });
   for (const { filename, png } of layers) {
     await writeFile(new URL(filename, output), png);
-    console.log(`src/art/${filename}`);
+    console.log(fileURLToPath(new URL(filename, output)));
   }
 } finally {
   await browser.close();
