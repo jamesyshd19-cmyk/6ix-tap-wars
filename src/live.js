@@ -107,8 +107,8 @@ async function fetchWithTimeout(input, init) {
 
   try {
     const response = await fetch(input, { ...init, signal: controller.signal })
-    // The optional crowd extras must never pause the arena itself.
-    if (response.status === 429 && !/\/rpc\/crowd_play(?:\?|$)/.test(url)) backOff()
+    // The optional crowd and encore extras must never pause the arena itself.
+    if (response.status === 429 && !/\/rpc\/(?:crowd_play|encore_history)(?:\?|$)/.test(url)) backOff()
     // Auth treats a rejected fetch as retryable and retains the refresh token.
     if (isTokenRequest && (response.status === 429 || response.status === 408)) {
       controller.abort()
@@ -281,6 +281,16 @@ export function crowdPlay(action, team, round = state?.roundId) {
   })
   crowdActions.set(action, { key, result })
   return result
+}
+
+// This game's recorded takeovers, read with the arena's session. It takes no seat,
+// sends no taps and leaves arena status alone. Rejects so the caller can retry.
+export async function loadEncore(roundId) {
+  if (!connected || Date.now() < retryAt) throw new Error('The arena is not ready')
+  const { data, error } = await client.rpc('encore_history', { p_round: roundId })
+  if (error) throw error
+  if (!Array.isArray(data)) throw new Error('Encore history is unavailable')
+  return data
 }
 
 export function start(onState, onStatus, onCrowd) {

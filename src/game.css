@@ -199,6 +199,12 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 .crowd-slot { flex: none; min-width: 0; margin-top: 10px; }
 .is-screen .crowd-slot { flex: 1 1 0; margin: 0; }
 
+/* crown encore: first in the ranking column, and above the idle controls on phones */
+#encore { order: -2; margin-bottom: 14px; }
+@media (max-width: 759px) {
+  .arena.has-encore:not(.is-screen) { grid-template-areas: 'top' 'stage' 'ranking' 'play' 'invite'; }
+}
+
 /* invite */
 .invite { grid-area: invite; display: flex; align-items: center; gap: 14px; background: var(--panel); padding: 12px; min-width: 0; }
 .invite img { width: 108px; height: 108px; image-rendering: pixelated; flex: none; }
@@ -293,6 +299,17 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
   .is-screen .break-note h3, .is-screen .mvp h3 { font-size: clamp(0.85rem, min(1.4vw, 2.4vh), 1.8rem); margin-bottom: 0.8vh; }
   .is-screen .break-note p { font-size: clamp(1rem, min(1.8vw, 3.2vh), 2.3rem); }
   .is-screen .mvp li, .is-screen .mvp-empty { font-size: clamp(0.9rem, min(1.4vw, 2.4vh), 1.8rem); padding-block: 0.25vh; line-height: 1.25; }
+  /* Crown: the encore takes the ranking's space (the Front Page is for phones). */
+  .is-screen.has-encore .ranking > :not(#encore) { display: none; }
+  .is-screen #encore { flex: 0 1 auto; min-height: 0; overflow: hidden; margin: 0; padding: 1vh 0.8vw; gap: 0.8vh; }
+  .is-screen #encore .encore-note, .is-screen #encore .encore-tiles, .is-screen #encore .encore-again { display: none; }
+  .is-screen #encore:not([data-kind='full']) .encore-note { display: block; }
+  .is-screen #encore .encore-body { gap: 0.8vh; }
+  .is-screen #encore .encore-stage { gap: 0.4vh; padding: 0.5vh; }
+  .is-screen #encore .encore-map { max-height: 15vh; }
+  .is-screen #encore .encore-head h3 { display: none; }
+  .is-screen #encore .encore-steps { gap: 0.4vh; }
+  .is-screen #encore .encore-steps li { padding: 0.2vh 0.5vw; font-size: clamp(0.7rem, min(1.1vw, 1.8vh), 1.3rem); line-height: 1.2; }
   .is-screen .toast { font-size: clamp(1rem, 2vw, 2.2rem); padding: 1.2vh 1.4vw; }
 }
 

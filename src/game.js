@@ -10,7 +10,7 @@ import './effects.css';
 import './arcade-polish.css';
 import { renderMap, sprite } from './map.js';
 import { TEAM_COLORS } from './team-colors.js';
-import { start, join, tap, refreshCrowd, crowdPlay } from './live.js';
+import { start, join, tap, refreshCrowd, crowdPlay, loadEncore } from './live.js';
 
 const TEAMS = [
   ['etobicoke', 'Etobicoke'],
@@ -37,6 +37,7 @@ const JOKES = [
 const NOTE_MS = 6000;
 // Optional extra: a glob keeps the game building and running without the panel.
 const crowdModule = Object.values(import.meta.glob('./crowd.js', { eager: true }))[0];
+const encoreModule = Object.values(import.meta.glob('./encore.js', { eager: true }))[0];
 
 const params = new URLSearchParams(location.search);
 const isDemo = params.get('demo') === '1';
@@ -57,6 +58,7 @@ let changingSide = false;
 let tappedRound = null;
 let crowdState = null;
 let updateCrowd = null;
+let updateEncore = null;
 let mapKey = '';
 let combo = 0;
 let comboTimer;
@@ -149,6 +151,7 @@ app.innerHTML = `
   </section>`}
 
   <section class="ranking" aria-label="Live ranking">
+    <div id="encore" hidden></div>
     <h2><span id="ranking-label">Live ranking</span> <span id="round"></span></h2>
     <ol id="ranks"><li class="empty">Waiting for scores…</li></ol>
     ${isScreen ? '' : crowdSlot}
@@ -580,6 +583,28 @@ function renderCrowd() {
   }
 }
 
+// Only live snapshots reach the encore; it decides when a crown is replayed.
+function renderEncore() {
+  if (!updateEncore || !liveSnapshot) return;
+  const root = $('encore');
+  try {
+    updateEncore(liveSnapshot, pitching);
+  } catch (error) {
+    console.warn('Encore failed', error);
+    updateEncore = null;
+    root.hidden = true;
+  }
+  app.classList.toggle('has-encore', !root.hidden);
+}
+
+if (!isDemo && encoreModule) {
+  try {
+    updateEncore = encoreModule.bindEncore({ root: $('encore'), load: loadEncore });
+  } catch (error) {
+    console.warn('Encore failed', error);
+  }
+}
+
 if (!isDemo && crowdModule) {
   try {
     updateCrowd = crowdModule.bindCrowd({ root: $('crowd'), isScreen, play: crowdPlay });
@@ -601,6 +626,7 @@ bindPitch({
     capturedUntil.clear();
     app.classList.toggle('is-pitch', active);
     renderCrowd();
+    renderEncore();
     $('ranking-label').textContent = active ? 'Pitch ranking' : 'Live ranking';
     if (!active) {
       if (liveSnapshot) onState(liveSnapshot);
@@ -628,6 +654,7 @@ if (!isDemo) start(snapshot => {
   if (pitching) return;
   onState(snapshot);
   renderCrowd();
+  renderEncore();
   if (updateCrowd) refreshCrowd();
 }, status => {
   liveStatus = status;
