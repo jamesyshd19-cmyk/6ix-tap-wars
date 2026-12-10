@@ -161,7 +161,7 @@ export function cityTerrain(project, {overview = false} = {}) {
       // A paved lot and short driveway street under every building.
       const width = {plaza:22,depot:20,terminal:28,town:19,twist:18,apartment:14,tower:10,condo:10,brick:12}[kind] ?? 9;
       lanes.push(`M${x-4} ${y+2}q${width/2+4} 2.5 ${width+9} -1.5`);
-      structures.push({y, tag:`<use href="#ct-s-${kind}" x="${x}" y="${y}"/>`});
+      structures.push({y, tag:`<use href="#ct-s-${kind}" transform="translate(${x} ${y}) scale(.7)"/>`});
       // Backyard and boulevard trees keep the suburbs leafy.
       if (random() < .55) {
         const tx = x+width+4+random()*3, ty = y-1+random()*4;
