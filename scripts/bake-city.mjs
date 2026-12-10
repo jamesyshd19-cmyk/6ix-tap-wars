@@ -194,6 +194,9 @@ try {
     }
   }
   await mkdir(output, { recursive: true });
+  // Ambient waves use the same water cells as the baked shoreline.
+  const waterMask = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" shape-rendering="crispEdges"><path fill="white" fill-rule="evenodd" d="${cellOutline(isWater)}"/></svg>\n`;
+  await writeFile(new URL('lake-mask.svg', output), waterMask);
   for (const { filename, png } of layers) {
     await writeFile(new URL(filename, output), png);
     console.log(fileURLToPath(new URL(filename, output)));

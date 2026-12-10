@@ -1,3 +1,4 @@
+import {bindFullscreen} from './fullscreen.js';
 import './falling-buildings.css';
 import './city-motion.css';
 import {bindFrontPage} from './front-page.js';
@@ -95,6 +96,7 @@ app.innerHTML = `
       <h1><b>6IX</b> TAP WARS</h1>
       <p>${isDemo ? 'Megacity Royale · Bots-only demo' : 'Megacity Royale'}</p>
     </div>
+    <button type="button" class="fullscreen-toggle" id="fullscreen-toggle" aria-pressed="false">Full screen</button>
     <div class="clock">
       <span id="phase-label">Connecting</span>
       <strong id="countdown" class="countdown" role="timer">-:--</strong>
@@ -178,6 +180,7 @@ const updateFrontPage = bindFrontPage(document.querySelector('.ranking'));
 $('map').innerHTML = renderMap([]);
 bindMapCamera();
 setupSound();
+bindFullscreen($('fullscreen-toggle'));
 $('icon-human').innerHTML = sprite('human');
 $('icon-bot').innerHTML = sprite('bot');
 

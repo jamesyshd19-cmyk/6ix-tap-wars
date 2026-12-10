@@ -12,6 +12,7 @@ const RIPPLES = [
   project(-79.1913, 43.6636), // open lake below Scarborough
   project(-79.4276, 43.5882), // south-west of the islands
 ];
+const lakeMask = new URL('./art/lake-mask.svg', import.meta.url).href;
 const CYCLE_MS = 24000; // one return trip; the ripple periods divide into it
 
 const rects = list => list.map(([fill, x, y, w, h]) =>
@@ -61,5 +62,11 @@ export function cityMotion() {
   const ripples = RIPPLES.map((point, i) =>
     `<g transform="${at(point)}"><g class="cm-ripple cm-ripple-${i + 1}">${RIPPLE}</g></g>`).join('');
   return `<g class="city-motion" aria-hidden="true" pointer-events="none" shape-rendering="crispEdges" style="--cm-clock:${clock}s;--cm-dx:${dx}px;--cm-dy:${dy}px">
+    <defs>
+      <mask id="cm-water-only" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="360"><image href="${lakeMask}" width="640" height="360"/></mask>
+      <pattern id="cm-swell" width="83" height="31" patternUnits="userSpaceOnUse"><path fill="#def7ec" d="M4 9h5V8h6v1h4v1H4zm47 15h3v-1h5v1h4v1H51z"/></pattern>
+      <pattern id="cm-glint" width="67" height="47" patternUnits="userSpaceOnUse"><path fill="#318da6" d="M23 22h4v-1h7v1h3v1H23z"/></pattern>
+    </defs>
+    <g mask="url(#cm-water-only)"><rect class="cm-swell" x="-90" y="-40" width="820" height="440" fill="url(#cm-swell)"/><rect class="cm-glint" x="-80" y="-50" width="800" height="460" fill="url(#cm-glint)"/></g>
     ${ripples}<g transform="${at(ISLAND_END)}"><g class="cm-ferry"><g transform="scale(.6667)">${wake(-1, 'cm-wake-west')}${wake(1, 'cm-wake-east')}${FERRY}</g></g></g></g>`;
 }

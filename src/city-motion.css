@@ -45,3 +45,11 @@
   .cm-wake-west { opacity: .5; }
   .cm-ripple { animation: none; opacity: .5; }
 }
+
+.cm-swell { opacity: .55; animation: cm-swell 12s linear var(--cm-clock, 0s) infinite; }
+.cm-glint { opacity: .23; animation: cm-glint 24s linear var(--cm-clock, 0s) infinite; }
+@keyframes cm-swell { from { transform: translate(0,0); } to { transform: translate(83px,0); } }
+@keyframes cm-glint { from { transform: translate(0,0); } to { transform: translate(-67px,0); } }
+@media (prefers-reduced-motion: reduce) {
+  .cm-swell, .cm-glint { animation: none; }
+}

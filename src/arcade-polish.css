@@ -215,3 +215,14 @@
   .arena .tap-pad:active:not(:disabled) .tap-word { translate: none; scale: none; }
   /* The inner frame above still changes on press, so taps stay visible without movement. */
 }
+
+.arena .fullscreen-toggle {
+  margin-left: auto; padding: 6px 9px; min-height: 38px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  font: 600 .8rem/1.15 var(--body); white-space: nowrap;
+}
+:fullscreen, .expanded-arena { background: var(--bg); }
+.expanded-arena #app { position: fixed; inset: 0; z-index: 4; width: 100%; height: 100dvh; overflow: auto; }
+@media (max-width: 500px) {
+  .arena .fullscreen-toggle { max-width: 48px; white-space: normal; font-size: .68rem; padding: 2px 4px; }
+}
