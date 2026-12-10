@@ -120,7 +120,7 @@ export function setupSound() {
   // Touch activation may arrive on pointerup rather than the game's pointerdown.
   document.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse') unlockAudio();
-  }, { passive: true });
+  }, { passive: true, capture: true });
   document.addEventListener('pointerup', unlockAudio, { passive: true });
   document.addEventListener('keydown', unlockAudio);
   document.addEventListener('click', unlockAudio);
@@ -136,7 +136,7 @@ export function tapSound() {
 }
 
 function flushPendingTap() {
-  if (performance.now() - pendingTapAt < 200) playTone(620, 410, 0.05, 0.033);
+  if (performance.now() - pendingTapAt < 500) playTone(620, 410, 0.05, 0.033);
   pendingTapAt = -Infinity;
 }
 
