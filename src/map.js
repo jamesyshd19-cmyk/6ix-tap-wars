@@ -1,4 +1,5 @@
 import {cityMotion} from './city-motion.js';
+import { fallenBuildings } from './falling-buildings.js';
 import { GEO, project } from './geography.js';
 import { TEAMS } from './copy.js';
 import { boroughLines } from './border-lines.js';
@@ -21,11 +22,11 @@ const layers = {
     new URL('./art/buildings-detail.png', import.meta.url).href,
   ],
 };
-const pixelLayer = ([overview,detail]) =>
-  `<image class="pixel-layer pixel-overview" width="640" height="360" href="${overview}"/>
-   <image class="pixel-layer pixel-detail" width="640" height="360" href="${detail}"/>`;
+const pixelLayer = ([overview,detail],masks = {overview:'',detail:''}) =>
+  `<image class="pixel-layer pixel-overview" width="640" height="360" href="${overview}"${masks.overview}/>
+   <image class="pixel-layer pixel-detail" width="640" height="360" href="${detail}"${masks.detail}/>`;
 const terrain = pixelLayer(layers.terrain);
-const buildings = pixelLayer(layers.buildings);
+const buildingHrefs = {overview: layers.buildings[0], detail: layers.buildings[1]};
 
 const iconPaths = {
   crown: '<path fill="#ffca57" d="M1 4h2v2h2v2h2V4h2v4h2V6h2V4h2v8H1zm1 9h12v2H2z"/><path fill="#fff0a6" d="M1 4h2v2H1zm6-2h2v2H7zm6 2h2v2h-2z"/>',
@@ -39,8 +40,15 @@ export function sprite(kind) {
 }
 
 
-export function renderMap(teams = [], {winner,loser,phase,previousOwners} = {}) {
+// animateDefeat: the game saw `loser` fall just now, so its buildings may topple once.
+// Without it every eliminated borough is drawn as settled rubble.
+export function renderMap(teams = [], {winner,loser,phase,previousOwners,animateDefeat = false} = {}) {
   const owners = new Map(teams.filter(team => colors.has(team.owner)).map(team => [team.id,team.owner]));
+  // Buildings follow each borough's original land: once a borough is eliminated its
+  // buildings stay down, whoever holds the land later, until a new game restores all six.
+  const fallen = new Set([...owners].filter(([id,owner]) => owner !== id).map(([id]) => id));
+  const ruins = fallenBuildings(fallen, animateDefeat && fallen.has(loser) ? loser : null, buildingHrefs);
+  const buildings = pixelLayer(layers.buildings, ruins.masks) + ruins.layer;
   const labels = [];
   const summary = [];
   // Paint, tap targets and wipes share the shoreline baked into the terrain.
@@ -71,6 +79,6 @@ export function renderMap(teams = [], {winner,loser,phase,previousOwners} = {}) 
   const edges = line(borders,.72) + line(limits,.38);
   const lake = project(-79.34,43.598);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="100%" role="img" aria-label="Toronto territory map. ${summary.join('. ')}." shape-rendering="crispEdges">
-    ${terrain}${land}${edges}${cityMotion()}<g pointer-events="none">${buildings}${labels.join('')}
+    ${ruins.defs ? `<defs>${ruins.defs}</defs>` : ''}${terrain}${land}${edges}${cityMotion()}<g pointer-events="none">${buildings}${labels.join('')}
     <g transform="translate(${lake[0]} ${lake[1]})"><g class="map-label"><text text-anchor="middle" fill="#446a68" font-family="monospace" font-size="9" font-weight="bold" letter-spacing="2">LAKE ONTARIO</text></g></g></g></svg>`;
 }

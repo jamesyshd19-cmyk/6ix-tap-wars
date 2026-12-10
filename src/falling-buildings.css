@@ -1,0 +1,52 @@
+/* Rubble for fallenBuildings(). Units are map units; every .fb-body turns about the
+   building's own base, so it comes down onto the ground it stood on. */
+.fallen-buildings,
+.fallen-buildings * { pointer-events: none; }
+.fallen-buildings image { image-rendering: pixelated; }
+
+/* Same zoom switch as the baked layers in map-camera.css, but with visibility: display:none
+   would restart a fall each time the camera crossed between overview and detail. */
+.fb-detail, .map-detail .fb-overview { visibility: hidden; }
+.map-detail .fb-detail { visibility: visible; }
+
+.fb-body {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+.fb-dust { opacity: 0; }
+
+/* The latest loser only, once: a shudder, a lean, then down into its own rubble. The whole
+   building covers its stump and heap until it drops below them. */
+.fb-fresh .fb-body { animation: fb-collapse 1150ms var(--fb-delay, 0ms) both; }
+.fb-fresh .fb-debris { animation: fb-debris 1150ms var(--fb-delay, 0ms) both; }
+.fb-fresh .fb-dust { animation: fb-dust 1150ms var(--fb-delay, 0ms) both; }
+
+@keyframes fb-collapse {
+  0% { transform: none; animation-timing-function: steps(1, end); }
+  6% { transform: translateX(-.5px); animation-timing-function: steps(1, end); }
+  12% { transform: translateX(.5px); animation-timing-function: steps(1, end); }
+  18% { transform: translateX(-.5px); animation-timing-function: steps(1, end); }
+  24% { transform: none; animation-timing-function: ease-in; }
+  50% { transform: rotate(var(--fb-tilt, 8deg)) scaleY(.92); animation-timing-function: ease-in; }
+  76% { transform: rotate(calc(var(--fb-tilt, 8deg) * 1.6)) scaleY(.35); opacity: 1; animation-timing-function: steps(2, end); }
+  86%, 100% { transform: rotate(calc(var(--fb-tilt, 8deg) * 1.8)) scaleY(.1); opacity: 0; }
+}
+
+@keyframes fb-debris {
+  0%, 70% { opacity: 0; transform: translateY(-1px); }
+  80% { opacity: 1; transform: translateY(-1px); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes fb-dust {
+  0%, 70% { opacity: 0; transform: none; }
+  78% { opacity: .9; transform: none; }
+  100% { opacity: 0; transform: translateY(-3px); }
+}
+
+/* Reduced motion: the same rubble, already settled, and no falling copy at all. */
+@media (prefers-reduced-motion: reduce) {
+  .fb-fresh .fb-body { display: none; }
+  .fb-fresh .fb-debris,
+  .fb-fresh .fb-dust { animation: none; }
+}

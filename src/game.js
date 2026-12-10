@@ -1,3 +1,4 @@
+import './falling-buildings.css';
 import './city-motion.css';
 import {bindFrontPage} from './front-page.js';
 import {setupSound,tapSound,countdownSound} from './arcade-sound.js';
