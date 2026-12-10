@@ -441,3 +441,7 @@ if (!isScreen) {
 setInterval(renderCountdown, 250);
 const launch = isDemo ? import('./pitch.js').then(({startPitch}) => startPitch(onState, onStatus)) : start(onState, onStatus);
 Promise.resolve(launch).catch((error) => onStatus(error?.message || 'Could not connect. Refresh to retry.'));
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
