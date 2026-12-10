@@ -1,0 +1,1 @@
+{"name":"6ix-tap-wars","private":true,"type":"module","scripts":{"build":"vite build","dev":"vite"},"dependencies":{"@supabase/supabase-js":"2","qrcode":"1","vite":"7"}}
