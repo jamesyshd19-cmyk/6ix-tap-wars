@@ -136,11 +136,7 @@ function buildingFaces(ground, height, palette) {
   return sidePaths + `<path fill="${palette.roof}" stroke="#554661" stroke-width=".14" d="${polygon(roof)}"/>`;
 }
 
-/**
- * Project WGS84 (longitude, latitude) to [x, y] in the map's 640 × 360 SVG viewBox.
- * Place the returned layer below the landmark artwork and inside the map's zoom group.
- */
-export function downtownFootprints(project) {
+function projectedFootprints(project) {
   const buildings = [];
   for (const [record, heightMetres, ...offsets] of footprints) {
     const projected = [];
@@ -156,6 +152,26 @@ export function downtownFootprints(project) {
     const palette = palettes[(record % 5) % palettes.length];
     buildings.push({ ground, height, depth, palette });
   }
+  return buildings;
+}
+
+/**
+ * Screen boxes [left, top, right, bottom] covering each drawn footprint, walls and roof
+ * included, so landmark art can keep clear of the real buildings.
+ */
+export function downtownFootprintBoxes(project) {
+  return projectedFootprints(project).map(({ ground, height }) => {
+    const xs = ground.map(([x]) => x), ys = ground.map(([, y]) => y);
+    return [Math.min(...xs), Math.min(...ys) - height, Math.max(...xs), Math.max(...ys)];
+  });
+}
+
+/**
+ * Project WGS84 (longitude, latitude) to [x, y] in the map's 640 × 360 SVG viewBox.
+ * Place the returned layer below the landmark artwork and inside the map's zoom group.
+ */
+export function downtownFootprints(project) {
+  const buildings = projectedFootprints(project);
   buildings.sort((a, b) => a.depth - b.depth);
 
   const shadows = buildings.map(({ ground, height }) =>

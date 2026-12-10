@@ -1,8 +1,13 @@
 // Pixel-art buildings for the 640×360 north-up Toronto map.
 // Every building is a ground footprint (u = east, v = north) extruded upward (z)
 // and drawn in an oblique view that shows its roof, south front and east side.
-// Anchors are real coordinates; downtown landmarks are nudged a few pixels apart
-// because at this scale they would otherwise sit on top of one another.
+// Buildings stand on their real coordinates. Each one must fit inside its own borough,
+// clear of the borough name plates, the downtown footprints and every other building;
+// overview drawings and landmarks may step a little aside, and anything that still
+// does not fit is left out.
+import { GEO } from './geography.js';
+import { TEAMS } from './copy.js';
+import { downtownFootprintBoxes } from './downtown-footprints.js';
 
 const INK = '#3a2434';
 const SKEW = .5;  // screen x per unit north
@@ -251,31 +256,33 @@ for (const [id, k] of Object.entries(scales)) {
   art[id] = [`<g transform="scale(${k})">${svg}</g>`, Math.round(w * k), Math.round(h * k)];
 }
 
-// [art, lon, lat, dx, dy] — landmarks and centres, always drawn.
+// Landmarks and centres: [art, lon, lat, search radius]. Each one stands on its real
+// location; a landmark may step up to `radius` map units aside to clear a label, a
+// border or a neighbour, and anything that still does not fit is left out.
 const landmarks = [
-  ['cn', -79.3871, 43.6426, 0, 0],
-  ['dome', -79.3894, 43.6414, -29, 3],
-  ['hall', -79.3839, 43.6535, -29, -7],
-  ['loma', -79.4094, 43.6780, -20, -14],
+  ['cn', -79.3871, 43.6426, 16],
+  ['dome', -79.3894, 43.6414, 20],
+  ['hall', -79.3839, 43.6535, 16],
+  ['loma', -79.4094, 43.6780, 10],
   // Financial District
-  ['tdB', -79.3815, 43.6470, 7, -13], ['fcp', -79.3815, 43.6488, 19, -13], ['cc', -79.3790, 43.6485, 31, -13],
-  ['tdA', -79.3815, 43.6465, 9, -1], ['scotia', -79.3795, 43.6490, 25, -2], ['rbc', -79.3795, 43.6460, 37, 1],
+  ['fcp', -79.3815, 43.6488, 3], ['scotia', -79.3795, 43.6490, 3], ['tdA', -79.3815, 43.6465, 3],
+  ['rbc', -79.3795, 43.6460, 3], ['cc', -79.3790, 43.6485, 3], ['tdB', -79.3815, 43.6470, 3],
   // Distillery District
-  ['mill', -79.3596, 43.6503, 29, 1],
+  ['mill', -79.3596, 43.6503, 4],
   // North York Centre, up Yonge from Sheppard to Finch
-  ['condoB', -79.4150, 43.7800, -14, -2], ['condoA', -79.4140, 43.7765, 4, -1],
-  ['slabA', -79.4130, 43.7690, -23, 2], ['condoB', -79.4125, 43.7675, 1, 6],
-  ['condoC', -79.4110, 43.7615, -12, 11], ['condoA', -79.4100, 43.7610, 8, 13],
+  ['condoB', -79.4150, 43.7800, 3], ['condoA', -79.4140, 43.7765, 3],
+  ['slabA', -79.4130, 43.7690, 3], ['condoB', -79.4125, 43.7675, 3],
+  ['condoC', -79.4110, 43.7615, 3], ['condoA', -79.4100, 43.7610, 3],
   // Yonge and Eglinton
-  ['condoA', -79.3990, 43.7065, -10, 0], ['condoC', -79.3975, 43.7060, 5, 5],
+  ['condoA', -79.3990, 43.7065, 3], ['condoC', -79.3975, 43.7060, 3],
   // Scarborough City Centre
-  ['condoA', -79.2600, 43.7755, -15, 0], ['slabA', -79.2560, 43.7740, 0, 5], ['condoC', -79.2520, 43.7765, 19, -1],
+  ['condoA', -79.2600, 43.7755, 3], ['slabA', -79.2560, 43.7740, 3], ['condoC', -79.2520, 43.7765, 3],
   // Humber Bay shore and Etobicoke centre
-  ['condoA', -79.4810, 43.6260, -9, 3],
-  ['condoC', -79.5290, 43.6460, -7, 3],
+  ['condoA', -79.4810, 43.6260, 3],
+  ['condoC', -79.5290, 43.6460, 3],
   // Tower-in-the-park apartments
-  ['slabB', -79.5180, 43.7570, 0, 0], ['slabA', -79.5070, 43.7530, 7, 5],
-  ['slabB', -79.3450, 43.7060, 0, 0], ['slabA', -79.5850, 43.7390, 5, 0],
+  ['slabB', -79.5180, 43.7570, 3], ['slabA', -79.5070, 43.7530, 3],
+  ['slabB', -79.3450, 43.7060, 3], ['slabA', -79.5850, 43.7390, 3],
 ];
 
 // Neighbourhoods: [lon, lat, house types], laid out as staggered little blocks.
@@ -312,13 +319,12 @@ const streets = [
   { types: ['vg', 'shop', 'vb'], path: [[-79.3880, 43.6750], [-79.3970, 43.7000], [-79.4040, 43.7300], [-79.4080, 43.7480]] }, // Yonge
 ];
 
-// Overview: a few oversized-on-purpose vignettes with plenty of open ground, for
+// Overview: one to three small vignettes per borough with plenty of open ground, for
 // the zoomed-out map. Pastel paint, a softer outline and the same oblique camera.
 // Each drawing is centred on x = 0 and stands on y = 0.
 const SOFT = '#715d74';
 const mint = { front: '#bfe0cb', side: '#8fbaa8', roof: '#8d7fa8', roofLit: '#ada0c6' };
 const peach = { front: '#f5c4a8', side: '#cf9787', roof: '#6f9d9a', roofLit: '#93bdb5' };
-const butter = { front: '#f8e1a6', side: '#d0b484', roof: '#c9787a', roofLit: '#e49a94' };
 const move = (x, svg, y = 0) => `<g transform="translate(${x} ${y})">${svg}</g>`;
 const tree = (x, y = 0) => move(x,
   '<path fill="#a98873" d="M-1-4h2v4h-2z"/><path fill="#94c799" d="M-2-12h4v2h2v5h-2v2h-4v-2h-2v-5h2z"/><path fill="#c3e5b6" stroke="none" d="M-2-10h3v2h-3z"/>', y);
@@ -329,8 +335,14 @@ const awning = (u, w, z, a, b) => Array.from({ length: Math.round(w / 3) }, (_, 
 const pastelTower = (w, h, front, side, glass) =>
   move(-(w + 4) / 2, office(w, 8, h, front, side, glass, '#fff4dc'));
 
-function cottage(c) {
-  return move(-8, frontGable(11, 9, 9, 7, c) + pane(1.8, 2.2) + door(6.8, 0, '#8a6272') + pane(4.3, 10, 2.4, 2.4) + chimney(8, 5, 11));
+// A narrow semi and a corner store, small enough for the slim strips York and East York
+// keep beside their names.
+function semi(c) {
+  return move(-4, frontGable(6, 4, 7, 4, c) + door(3.2, 0, '#8a6272', 3.8) + pane(.8, 1.6, 1.6, 2.2) + pane(2, 7.4, 2, 1.8));
+}
+function cornerStore(wall, shade, stripe) {
+  return move(-8, block(14, 6, 9, { front: wall, side: shade, roof: '#fff0d4', deck: shade }, { plant: false })
+    + pane(1.5, 1, 6, 3, 0, '#a9d3da') + door(9.5, 0, '#8a6272', 4.2) + awning(0, 14, 5.6, stripe, '#fff4dc'));
 }
 function lowHouse(c) {
   return move(-10, bungalow({ ...c, mortar: c.front }));
@@ -340,11 +352,6 @@ function inn() {
   const stone = { front: '#f3e2c4', side: '#ccb497', mortar: '#fff0d6', roof: '#7e8fb0', roofLit: '#a0b0cc' };
   return move(-12, chimney(1.5, 3, 14) + sideGable(20, 8, 11, 5, stone) + chimney(16.5, 3, 14)
     + [2, 8.8, 15.6].map(u => pane(u, 6.5)).join('') + pane(2, 1.6) + pane(15.6, 1.6) + door(8.7, 0, '#a85f63'));
-}
-function cornerShop(wall, shade, stripe) {
-  return move(-11, block(18, 8, 12, { front: wall, side: shade, roof: '#fff0d4', deck: shade }, { plant: false })
-    + pane(2, 7.5, 3, 2.4) + pane(7.5, 7.5, 3, 2.4) + pane(13, 7.5, 3, 2.4)
-    + pane(2, 1, 7, 3, 0, '#a9d3da') + door(12, 0, '#8a6272', 4.2) + awning(0, 18, 6.2, stripe, '#fff4dc'));
 }
 // North York Civic Centre: a broad colonnade around a raised council block.
 function northCivic() {
@@ -364,49 +371,211 @@ function eastCivic() {
     + flag(0, 0, 15);
 }
 
-// [drawing, half-width of its patch of ground]
+// Drawn a size down, with the outline kept at its usual weight.
+const small = (k, svg) => `<g transform="scale(${k})" stroke-width="${num(.65 / k)}">${svg}</g>`;
+
+// [drawing, half-width and height of its patch of ground, if it has one]. Sizes keep a
+// clear order: houses smallest, then civic halls and the inn, then towers, then the CN Tower.
+const HOUSE = .62;
 const vignettes = {
-  cn: [`<g transform="scale(.44)">${cnTower()}</g>`, 8],
-  dome: [`<g transform="scale(.64)">${rogersCentre()}</g>`, 13],
-  towerCream: [pastelTower(9, 31, '#fbefd8', '#cbbbac', '#7fa9bd'), 8],
-  towerBlue: [pastelTower(9, 23, '#b9d4e6', '#8aa9c4', '#5f84a6'), 8],
-  northCivic: [northCivic(), 18],
-  northTower: [pastelTower(9, 24, '#d5c8ea', '#a899c4', '#6f7fa8'), 8],
-  northCondo: [pastelTower(9, 17, '#f5c4a8', '#cf9787', '#6f8fa8'), 8],
-  eastCivic: [eastCivic(), 20],
-  eastHouse: [tree(-14) + lowHouse(peach), 17],
-  inn: [inn() + tree(18), 17],
-  westHouse: [lowHouse(mint) + tree(14), 15],
-  yorkShop: [cornerShop('#f6cf9f', '#cca27f', '#e8827c'), 13],
-  yorkHouse: [cottage(butter) + tree(11), 13],
-  leasideHouse: [cottage(peach) + tree(-12), 13],
-  diner: [cornerShop('#c9e6d6', '#98c0b0', '#6faeb4'), 13],
+  cn: [small(.3, cnTower()), 4, 2],
+  dome: [small(.38, rogersCentre()), 7, 2.5],
+  midtownTower: [small(.75, pastelTower(7, 22, '#fbefd8', '#cbbbac', '#7fa9bd')), 4, 2],
+  northCivic: [small(.72, northCivic()), 13, 3],
+  northTower: [small(.8, pastelTower(9, 28, '#d5c8ea', '#a899c4', '#6f7fa8')), 6, 3],
+  northCondo: [small(.8, pastelTower(9, 20, '#f5c4a8', '#cf9787', '#6f8fa8')), 6, 3],
+  eastCivic: [small(.66, eastCivic()), 13, 3],
+  eastHouse: [small(HOUSE, tree(-14) + lowHouse(peach)), 11, 3],
+  inn: [small(.68, inn() + tree(18)), 12, 3],
+  westHouse: [small(HOUSE, lowHouse(mint) + tree(14)), 10, 3],
+  yorkShop: [small(.6, cornerStore('#f6cf9f', '#cca27f', '#e8827c')), 0, 0],
+  eastYorkHouse: [small(.6, semi(peach)), 0, 0],
 };
 
-// [drawing, lon, lat] — placed beside the borough names, never under them.
+// [drawing, home borough, lon, lat] in priority order. Each drawing starts at its real
+// place and moves the shortest distance that keeps it inside its own borough, off the
+// borough names and clear of the other drawings.
 const overviewSites = [
-  // Toronto: the downtown skyline, just east of the borough name
-  ['towerCream', -79.3434, 43.6600], ['towerBlue', -79.3258, 43.6600],
-  ['cn', -79.3623, 43.6455], ['dome', -79.3384, 43.6446],
-  // North York Centre
-  ['northTower', -79.4535, 43.7640], ['northCivic', -79.4210, 43.7590], ['northCondo', -79.3890, 43.7630],
-  // Scarborough
-  ['eastCivic', -79.2580, 43.7480], ['eastHouse', -79.1950, 43.7937],
-  // Etobicoke
-  ['westHouse', -79.5640, 43.7050], ['inn', -79.5280, 43.6440],
-  // York
-  ['yorkHouse', -79.4850, 43.6920], ['yorkShop', -79.4340, 43.6873],
-  // East York
-  ['leasideHouse', -79.3560, 43.7110], ['diner', -79.3182, 43.7091],
+  // The Rogers Centre really stands just west of the CN Tower, where the name plate and
+  // the shore leave no room, so it is drawn on the east side of the tower instead.
+  ['cn', 'toronto', -79.3871, 43.6426], ['dome', 'toronto', -79.3700, 43.6450],
+  ['midtownTower', 'toronto', -79.3985, 43.7065], // Yonge and Eglinton
+  ['northCivic', 'north-york', -79.4146, 43.7675], ['northTower', 'north-york', -79.4150, 43.7800],
+  ['northCondo', 'north-york', -79.3460, 43.7760], // Fairview, Don Mills and Sheppard
+  ['eastCivic', 'scarborough', -79.2580, 43.7735], ['eastHouse', 'scarborough', -79.1950, 43.7937],
+  ['inn', 'etobicoke', -79.5214, 43.6481], ['westHouse', 'etobicoke', -79.5640, 43.7050],
+  ['yorkShop', 'york', -79.4850, 43.6920], // Eglinton West
+  ['eastYorkHouse', 'east-york', -79.3050, 43.7050], // O'Connor Drive, east of the name
 ];
 
+// Silhouettes measured from the rendered sprites (alpha ≥ 128, as the baker keeps it) at
+// eight pixels per map unit, as up to four stacked boxes [left, top, right, bottom] around
+// the sprite's origin. They cover roofs, chimneys, flags, trees and the ground patch, and
+// are grown by half a pixel of the baked layer. Re-measure them after changing a drawing.
+const SHAPES = {
+  overview: {
+    cn: [[-2.5, -36.5, 2.5, -22.5], [-4, -24.5, 4, -17], [-2.5, -19, 2.5, -5.5], [-4.5, -7.5, 6, 3]],
+    dome: [[-5, -9, 7, -5.5], [-8.5, -7.5, 9, 3.5], [-8, 1.5, 4, 4.5]],
+    midtownTower: [[-5.5, -22, 5.5, 0], [-5.5, -2, 6, 3]],
+    northCivic: [[-1, -20.5, 6, -13.5], [-6.5, -15.5, 7, -9], [-12, -11, 12.5, -1], [-13, -2.5, 15, 4]],
+    northTower: [[-6.5, -28.5, 6.5, -1], [-6.5, -3, 8, 4]],
+    northCondo: [[-6.5, -22, 6.5, -1], [-6.5, -3, 8, 4]],
+    eastCivic: [[-1.5, -17, 5, -11], [-5.5, -13, 5, -9.5], [-9.5, -11.5, 9, -6.5], [-13, -8, 15, 5]],
+    eastHouse: [[0, -11, 4, -8], [-4.5, -10, 6.5, -7], [-12.5, -8.5, 7, -1.5], [-11, -3.5, 13, 4]],
+    inn: [[-10, -15.5, 9.5, -7.5], [-10.5, -9.5, 16.5, -0.5], [-12, -2.5, 14, 4]],
+    westHouse: [[0, -11, 4, -8], [-4.5, -10, 6.5, -7], [-8.5, -8.5, 12.5, -0.5], [-10, -2.5, 12, 4]],
+    yorkShop: [[-6, -9, 6.5, -2.5], [-7, -4.5, 6.5, 1.5]],
+    eastYorkHouse: [[-2, -10, 3, -6], [-3.5, -8, 4.5, -4], [-4.5, -5.5, 4, -2.5], [-3.5, -4, 3.5, 1.5]],
+  },
+  detail: {
+    vr: [[3.5, -18, 11, -13], [0.5, -14.5, 12.5, -10], [-2, -11, 12, -6.5], [-1, -7.5, 12, 1.5]],
+    vb: [[3.5, -18, 11, -13], [0.5, -14.5, 12.5, -10], [-2, -11, 12, -6.5], [-1, -7.5, 12, 1.5]],
+    vg: [[3.5, -18, 11, -13], [0.5, -14.5, 12.5, -10], [-2, -11, 12, -6.5], [-1, -7.5, 12, 1.5]],
+    row: [[3, -15, 20, -11], [0, -12, 21.5, -8], [-2, -9, 21, 1]],
+    br: [[7.5, -12.5, 11.5, -10], [1, -11, 14.5, -6.5], [-2, -8, 14.5, -2], [-1, -3.5, 13, 1]],
+    bb: [[7.5, -12.5, 11.5, -10], [1, -11, 14.5, -6.5], [-2, -8, 14.5, -2], [-1, -3.5, 13, 1]],
+    bg: [[7.5, -12.5, 11.5, -10], [1, -11, 14.5, -6.5], [-2, -8, 14.5, -2], [-1, -3.5, 13, 1]],
+    sa: [[2.5, -15, 6, -12.5], [-1.5, -13.5, 12, -7], [-2, -8, 17, -6], [-1, -7, 17, 1]],
+    sb: [[2.5, -15, 6, -12.5], [-1.5, -13.5, 12, -7], [-2, -8, 17, -6], [-1, -7, 17, 1]],
+    tu: [[6, -17.5, 9.5, -15], [4, -16, 12, -12], [0.5, -13.5, 14, -8.5], [-2, -9.5, 13.5, 1]],
+    shop: [[1.5, -14, 12, -11.5], [-1, -12.5, 19, -3], [-1.5, -4, 19, 1]],
+    walk: [[-1, -19.5, 18, 1]],
+    slabA: [[-1, -32, 24, 1]],
+    slabB: [[-1, -32, 24, 1]],
+    condoA: [[1.5, -37, 15.5, -11], [-1, -12, 18, 1]],
+    condoB: [[1.5, -44, 15.5, -11], [-1, -12, 18, 1]],
+    condoC: [[1.5, -31, 15.5, -11], [-1, -12, 18, 1]],
+    mill: [[20, -24.5, 25.5, -14], [-2, -15, 25.5, 1]],
+    fcp: [[-1, -64, 16.5, 1]],
+    tdA: [[-1, -51.5, 16.5, 1]],
+    tdB: [[-1, -37, 15, 1]],
+    scotia: [[2.5, -59, 12, -54], [-1, -55.5, 15.5, 1]],
+    rbc: [[-1, -40, 16.5, 1]],
+    cc: [[5.5, -52, 7.5, -45.5], [-1, -47, 14, 1]],
+    hall: [[-10, -43, 16.5, -30.5], [-16.5, -32, 16.5, -12], [-21, -13.5, 25.5, -2], [-25, -3, 21.5, 8]],
+    dome: [[-11.5, -22, 17, -16], [-20, -17, 20, 6.5], [-18.5, 5.5, 8.5, 9.5]],
+    cn: [[-5, -119, 5, -77.5], [-10, -78.5, 10, -60], [-4, -61, 4, -23], [-11, -24.5, 11, 4.5]],
+    loma: [[-1.5, -22.5, 2.5, -19], [-5, -20, 22.5, 3]],
+  },
+};
+
+// Worst-case borough name plates, matching renderMap in src/map.js: the name plus the
+// owner badge that appears below it once the borough is captured.
+const labelBoxes = GEO.flatMap(({ id, cx, cy }) => {
+  const name = TEAMS.find(team => team.id === id)?.name ?? id;
+  const w = Math.round(name.length * 6.15 + 11);
+  const x = id === 'etobicoke' ? cx - 14 : cx, y = id === 'york' ? cy - 5 : cy;
+  return [[x - w / 2, y - 6, x + w / 2, y + 6], [x - 7, y + 6, x + 7, y + 14]];
+});
+
+// Borough outlines as rings of points; the paths use only M, L and Z.
+const boroughs = GEO.map(({ id, path }) => {
+  const rings = path.split(/Z/i).map(part => (part.match(/-?\d+(?:\.\d+)?/g) || []).map(Number))
+    .filter(n => n.length >= 6)
+    .map(n => Array.from({ length: n.length / 2 }, (_, i) => [n[i * 2], n[i * 2 + 1]]));
+  const edges = rings.flatMap(ring => ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    return [a, b, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+  }));
+  return { id, rings, edges };
+});
+
+function inside({ rings }, x, y) {
+  let hit = false;
+  for (const ring of rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+const boroughAt = (x, y) => boroughs.find(b => inside(b, x, y))?.id;
+
+// Liang–Barsky: does segment a→b touch the box?
+function crosses([l, t, r, b], [ax, ay], [bx, by]) {
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dy = by - ay;
+  for (const [p, q] of [[-dx, ax - l], [dx, r - ax], [-dy, ay - t], [dy, b - ay]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const s = q / p;
+    if (p < 0) { if (s > t1) return false; if (s > t0) t0 = s; } else { if (s < t0) return false; if (s < t1) t1 = s; }
+  }
+  return true;
+}
+const grow = ([l, t, r, b], m) => [l - m, t - m, r + m, b + m];
+const touches = (a, b, gap = 0) => a[0] - gap < b[2] && a[2] + gap > b[0] && a[1] - gap < b[3] && a[3] + gap > b[1];
+
+// A box sits inside its borough, `margin` units clear of every edge, when no edge reaches
+// the grown box and its centre is inside.
+function within(home, box, margin) {
+  const g = grow(box, margin);
+  for (const [a, b, l, t, r, bottom] of home.edges) {
+    if (l <= g[2] && r >= g[0] && t <= g[3] && bottom >= g[1] && crosses(g, a, b)) return false;
+  }
+  return inside(home, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
+}
+
+const offsets = radius => {
+  const list = [];
+  for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+    if (dx * dx + dy * dy <= radius * radius) list.push([dx, dy]);
+  }
+  return list.sort((p, q) => p[0] ** 2 + p[1] ** 2 - q[0] ** 2 - q[1] ** 2 || p[1] - q[1] || p[0] - q[0]);
+};
+
+// Places drawings one at a time and remembers the space they take. Spacing rules
+// ({ margin, gap, pad, cost }) run from roomiest to tightest; a tighter rule is used only
+// when it saves more than `cost` map units of walking away from the real spot.
+function layout(rules, obstacles = []) {
+  const taken = [];
+  return (shape, homeId, x, y, radius = 0, { avoid = obstacles } = {}) => {
+    const home = boroughs.find(b => b.id === homeId);
+    if (!home || !shape) return null;
+    let best = null;
+    for (const [dx, dy] of offsets(radius)) {
+      const distance = Math.hypot(dx, dy);
+      if (best && distance >= best.score) break;
+      const px = Math.round(x) + dx, py = Math.round(y) + dy;
+      const boxes = shape.map(([l, t, r, b]) => [px + l, py + t, px + r, py + b]);
+      if (avoid.some(other => boxes.some(box => touches(box, other)))) continue;
+      for (const { margin, gap, pad, cost = 0 } of rules) {
+        if (best && distance + cost >= best.score) break;
+        if (boxes.some(box => labelBoxes.some(label => touches(box, label, pad))
+          || taken.some(other => touches(box, other, gap)))) continue;
+        if (!boxes.every(box => within(home, box, margin))) continue;
+        best = { score: distance + cost, spot: [px, py], boxes };
+        break;
+      }
+    }
+    if (!best) return null;
+    taken.push(...best.boxes);
+    return best.spot;
+  };
+}
+
+// Overview sprites centre on x = 0 and stand on y = 0, over a patch of ground.
+const overviewSprite = id =>
+  (vignettes[id][2] ? `<ellipse cx="1" cy="0" rx="${vignettes[id][1]}" ry="${vignettes[id][2]}" fill="#f6ebc6" fill-opacity=".85"/>` : '')
+  + `<g stroke="${SOFT}" stroke-width=".65" stroke-linejoin="round">${vignettes[id][0]}</g>`;
+// Detail sprites keep their art origin at the front-left corner, except the centred landmarks.
+const centred = new Set(['cn', 'dome', 'hall']);
+const originX = id => centred.has(id) ? 0 : -Math.round(art[id][1] / 2);
+const detailSprite = id => `<g stroke="${INK}" stroke-width=".7" stroke-linejoin="round">${art[id][0]}</g>`;
+
+/** Every sprite drawn alone at its origin, for measuring SHAPES. */
+export function citySprites({ overview = false } = {}) {
+  return Object.keys(overview ? vignettes : art).map(id => ({ id, svg: overview ? overviewSprite(id) : detailSprite(id) }));
+}
+
 function overviewScene(screen) {
-  const placed = overviewSites
-    .map(([id, lon, lat]) => [id, ...screen(lon, lat).map(Math.round)])
-    .sort((a, b) => a[2] - b[2] || a[1] - b[1]); // south draws over north
+  const place = layout([{ margin: 3, gap: 3, pad: 2 }, { margin: 2, gap: 2.5, pad: 1.5, cost: 8 }]);
+  const placed = [];
+  for (const [id, home, lon, lat] of overviewSites) {
+    const spot = place(SHAPES.overview[id], home, ...screen(lon, lat), 32);
+    if (spot) placed.push([id, home, ...spot]);
+  }
+  placed.sort((a, b) => a[3] - b[3] || a[2] - b[2]); // south draws over north
   return `<g class="city-buildings city-overview" pointer-events="none" aria-hidden="true" shape-rendering="crispEdges">`
-    + placed.map(([id, x, y]) => `<ellipse cx="${x + 1}" cy="${y}" rx="${vignettes[id][1]}" ry="4" fill="#f6ebc6" fill-opacity=".85"/>`).join('')
-    + placed.map(([id, x, y]) => `<g class="vignette" data-vignette="${id}" transform="translate(${x} ${y})" stroke="${SOFT}" stroke-width=".65" stroke-linejoin="round">${vignettes[id][0]}</g>`).join('')
+    + placed.map(([id, home, x, y]) => `<g class="vignette" data-vignette="${id}" data-district="${home}" transform="translate(${x} ${y})">${overviewSprite(id)}</g>`).join('')
     + '</g>';
 }
 
@@ -416,23 +585,21 @@ export function cityBuildings(project, { overview = false } = {}) {
     return Array.isArray(p) ? p : [p.x, p.y];
   };
   if (overview) return overviewScene(screen);
+
+  // Art stays off the real downtown footprints; only the CN Tower and Rogers Centre,
+  // whose own footprints were left out of that layer, may stand among them.
+  const footprints = downtownFootprintBoxes(screen);
+  const place = layout([{ margin: 1.5, gap: 1, pad: 1 }], footprints);
   const placed = [];
-  const taken = [];
-  const area = (id, x, y) => {
-    const [, w, h] = art[id];
-    const left = ['cn', 'dome', 'hall'].includes(id) ? x - w / 2 : x - 1;
-    return [left, y - h * .85, left + w, y + 1];
-  };
-  const place = (id, x, y, optional) => {
-    const a = area(id, x, y);
-    if (optional && taken.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1])) return;
-    taken.push(a);
-    placed.push([id, Math.round(x), Math.round(y)]);
+  const put = (id, home, x, y, radius = 0, options) => {
+    const spot = place(SHAPES.detail[id], home, x + originX(id), y, radius, options);
+    if (spot) placed.push([id, home, ...spot]);
+    return spot;
   };
 
-  for (const [id, lon, lat, dx, dy] of landmarks) {
+  for (const [id, lon, lat, radius] of landmarks) {
     const [x, y] = screen(lon, lat);
-    place(id, x + dx, y + dy);
+    put(id, boroughAt(x, y), x, y, radius, id === 'cn' || id === 'dome' ? { avoid: [] } : undefined);
   }
   for (const { types, path } of streets) {
     const points = path.map(p => screen(...p));
@@ -443,35 +610,34 @@ export function cityBuildings(project, { overview = false } = {}) {
       for (; next <= travelled + length && length; next += 4) {
         const t = (next - travelled) / length;
         const id = types[count % types.length];
-        const before = placed.length;
-        place(id, ax + (bx - ax) * t - art[id][1] / 2, ay + (by - ay) * t - 2, true);
-        if (placed.length > before) { count++; next += art[id][1] + 2; }
+        const x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
+        if (put(id, boroughAt(x, y), x, y - 2)) { count++; next += art[id][1] + 2; }
       }
       travelled += length;
     }
   }
-
   for (const [lon, lat, types] of clusters) {
     const [x, y] = screen(lon, lat);
     types.forEach((id, i) => {
       // two staggered rows, centred on the neighbourhood
       const col = i % 2, row = Math.floor(i / 2);
-      place(id, x - 15 + col * 19 + row * 6, y - 5 + row * 13 + col * 3, true);
+      const hx = x - 7 + col * 19 + row * 6, hy = y - 5 + row * 13 + col * 3;
+      put(id, boroughAt(hx, hy - 2), hx, hy);
     });
   }
 
   // South draws over north.
-  placed.sort((a, b) => a[2] - b[2] || a[1] - b[1]);
+  placed.sort((a, b) => a[3] - b[3] || a[2] - b[2]);
   const used = [...new Set(placed.map(p => p[0]))];
-  const shadows = placed.map(([id, x, y]) => {
-    const [x0, , x1] = area(id, x, y);
-    const w = Math.round(x1 - x0), reach = id === 'cn' ? 20 : Math.min(9, Math.round(art[id][2] / 3));
+  const shadows = placed.map(([id, , x, y]) => {
+    const w = art[id][1], x0 = centred.has(id) ? x - w / 2 : x - 1;
+    const reach = id === 'cn' ? 20 : Math.min(9, Math.round(art[id][2] / 3));
     return `M${Math.round(x0)} ${y + 1}l3-4h${w - 2}l${reach} 3-4 4h${3 - w}z`;
   }).join('');
 
   return `<g class="city-buildings" pointer-events="none" aria-hidden="true" shape-rendering="crispEdges">`
     + `<defs>${used.map(id => `<g id="cb-${id}" stroke="${INK}" stroke-width=".7" stroke-linejoin="round">${art[id][0]}</g>`).join('')}</defs>`
     + `<path fill="#241a30" fill-opacity=".3" d="${shadows}"/>`
-    + placed.map(([id, x, y]) => `<use href="#cb-${id}" x="${x}" y="${y}"/>`).join('')
+    + placed.map(([id, home, x, y]) => `<use href="#cb-${id}" x="${x}" y="${y}" data-home="${home}"/>`).join('')
     + '</g>';
 }
