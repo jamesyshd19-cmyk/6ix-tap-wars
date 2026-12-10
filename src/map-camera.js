@@ -190,7 +190,7 @@ export function bindMapCamera() {
   // Capture phase on the wrapper runs before the game's borough click handler.
   // Keyboard clicks (detail 0) are never the tail of a drag.
   wrap.addEventListener('click', (e) => {
-    if (!dragged || !e.detail || controls.contains(e.target)) return;
+    if (!dragged || !e.detail || !map.contains(e.target)) return;
     dragged = false;
     e.stopPropagation();
     e.preventDefault();
