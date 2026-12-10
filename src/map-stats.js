@@ -58,7 +58,7 @@ export function bindMapStats(mapWrap, { onTap } = {}) {
     if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
   });
 
-  return function update(snapshot, isPitch = false) {
+  function render(snapshot, isPitch) {
     const pitch = isPitch || snapshot?.pitch;
     const teams = new Map(snapshot?.teams.map(team => [team.id, team]));
     const seat = pitch ? null : teams.get(snapshot?.me?.team);
@@ -93,5 +93,22 @@ export function bindMapStats(mapWrap, { onTap } = {}) {
       row.classList.toggle('is-mine', mine === id);
       score.textContent = !team ? '–' : merged && !team.score ? 'Out' : format.format(team.score ?? 0);
     });
+  }
+
+  let latest = null;
+  let pitchMode = false;
+  let visible = mapWrap.classList.contains('map-expanded');
+  new MutationObserver(() => {
+    const expanded = mapWrap.classList.contains('map-expanded');
+    if (expanded === visible) return;
+    visible = expanded;
+    if (visible) render(latest, pitchMode);
+    else clearTimeout(timeout);
+  }).observe(mapWrap, {attributes: true, attributeFilter: ['class']});
+
+  return (snapshot, isPitch = false) => {
+    latest = snapshot;
+    pitchMode = isPitch;
+    if (visible) render(snapshot, isPitch);
   };
 }
