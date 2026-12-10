@@ -13,6 +13,7 @@ export function bindMapStats(mapWrap, { onTap } = {}) {
     <div class="map-stats-clock"><span data-phase>Connecting</span><strong role="timer">–:––</strong></div>
     <div class="map-stats-player">
       <strong data-player>Spectating</strong>
+      <span data-nickname hidden></span>
       <span data-personal hidden><b data-taps>0</b> counted taps</span>
     </div>
     <ul aria-label="Borough taps this battle">${TEAMS.map(({ id, name }, index) => `
@@ -31,6 +32,7 @@ export function bindMapStats(mapWrap, { onTap } = {}) {
   const phase = rail.querySelector('[data-phase]');
   const timer = rail.querySelector('[role="timer"]');
   const player = rail.querySelector('[data-player]');
+  const nicknameLabel = rail.querySelector('[data-nickname]');
   const personal = rail.querySelector('[data-personal]');
   const personalTaps = rail.querySelector('[data-taps]');
   const button = rail.querySelector('button');
@@ -71,10 +73,11 @@ export function bindMapStats(mapWrap, { onTap } = {}) {
     deadline = pitch && snapshot?.phase === 'crown' ? NaN : Date.parse(snapshot?.endsAt);
     tick();
 
-    const nickname = snapshot?.me?.name;
-    player.textContent = mine ? `${nickname ? `${nickname} · ` : ''}${nameOf(mine)}`
-      : pitch ? 'Bots-only pitch' : 'Spectating';
-    player.title = player.textContent;
+    const nickname = mine ? snapshot.me.name : '';
+    player.textContent = mine ? nameOf(mine) : pitch ? 'Bots-only pitch' : 'Spectating';
+    nicknameLabel.textContent = nickname ?? '';
+    nicknameLabel.title = nickname ?? '';
+    nicknameLabel.hidden = !nickname;
     personal.hidden = !mine;
     personalTaps.textContent = format.format(snapshot?.me?.taps ?? 0);
     button.hidden = !mine || !onTap;
