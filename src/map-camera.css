@@ -1,0 +1,44 @@
+.map-camera {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 1;
+  display: flex;
+  background: #10121dcc;
+  border: 1px solid #faf6dc55;
+}
+
+.map-camera button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #faf6dc;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.map-camera button + button { border-left: 1px solid #faf6dc33; }
+.map-camera button:hover { background: #faf6dc22; }
+.map-camera button[aria-disabled='true'] { opacity: 0.35; cursor: default; background: transparent; }
+/* Inset, because the map frame clips anything outside it. */
+.map-camera button:focus-visible { outline: 3px solid #faf6dc; outline-offset: -3px; }
+.map-camera svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* At full view a swipe on the map scrolls the page. Zoomed, it pans the map. */
+.map-wrap.is-zoomed > .map {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.map-wrap.is-dragging > .map,
+.map-wrap.is-dragging > .map.map [data-borough] { cursor: grabbing; }
+
+/* projector */
+.is-screen .map-camera { right: 1vw; bottom: 1vw; }
+.is-screen .map-camera button { width: clamp(40px, 3.4vw, 72px); height: clamp(40px, 3.4vw, 72px); }
+.is-screen .map-camera svg { width: 50%; height: 50%; }
