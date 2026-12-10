@@ -1,0 +1,421 @@
+import QRCode from 'qrcode';
+import './game.css';
+import './effects.css';
+import { renderMap, sprite } from './map.js';
+import { start, join, tap } from './live.js';
+
+const TEAMS = [
+  ['etobicoke', 'Etobicoke', '#ff9254'],
+  ['york', 'York', '#f5cb51'],
+  ['north-york', 'North York', '#a689ff'],
+  ['toronto', 'Toronto', '#39dcc5'],
+  ['east-york', 'East York', '#ef719d'],
+  ['scarborough', 'Scarborough', '#64abff'],
+].map(([id, name, color]) => ({ id, name, color }));
+const BY_ID = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
+
+const isScreen = new URLSearchParams(location.search).get('screen') === '1';
+const joinUrl = location.origin + location.pathname;
+
+const esc = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const num = (value) => Number(value || 0).toLocaleString('en-CA');
+const colorOf = (id) => BY_ID[id]?.color ?? '#faf6dc';
+
+let state = null;
+let joining = null;
+let changingSide = false;
+let mapKey = '';
+let combo = 0;
+let comboTimer;
+let toastTimer;
+let leader = { roundId: null, id: null };
+const capturedUntil = new Map();
+
+const app = document.querySelector('#app');
+app.className = isScreen ? 'arena is-screen' : 'arena';
+app.innerHTML = `
+  <header class="top">
+    <div class="brand">
+      <h1><b>6IX</b> TAP WARS</h1>
+      <p>Megacity Royale</p>
+    </div>
+    <div class="clock">
+      <span id="phase-label">Connecting</span>
+      <strong id="countdown" class="countdown" role="timer">-:--</strong>
+    </div>
+  </header>
+
+  <section class="stage" aria-label="Battle map">
+    <div class="banner" id="banner" aria-live="polite">
+      <span id="banner-art" aria-hidden="true"></span>
+      <div><h2 id="headline">Loading the arena…</h2><p id="subline">Toronto merged in 1998. Tonight it happens every battle.</p></div>
+    </div>
+    <div class="map-wrap">
+      <div class="map" id="map"></div>
+      <div class="map-labels" id="map-labels" aria-hidden="true"></div>
+      <div class="toast" id="toast" role="status" hidden></div>
+    </div>
+    <div class="census">
+      <span class="census-item"><i id="icon-human" aria-hidden="true"></i><b id="humans">–</b> humans</span>
+      <span class="census-item"><i id="icon-bot" aria-hidden="true"></i><b id="bots">–</b> bots</span>
+      <span class="status" id="status" role="status">Connecting…</span>
+    </div>
+  </section>
+
+  ${isScreen ? '' : `
+  <section class="play" aria-label="Your controls">
+    <form class="picker" id="picker">
+      <h2>Pick your borough</h2>
+      <div class="boroughs">
+        ${TEAMS.map((t) => `
+          <button type="button" class="borough" data-team="${t.id}" style="--team:${t.color}" aria-pressed="false" disabled>
+            <span class="borough-name">${t.name}</span>
+            <small>connecting</small>
+          </button>`).join('')}
+      </div>
+      <label class="nick">
+        <span>Nickname <em>(optional)</em></span>
+        <input id="nickname" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="Anonymous raccoon">
+      </label>
+      <p class="join-error" id="join-error" role="alert" hidden></p>
+    </form>
+    <div class="dock" id="dock" hidden>
+      <div class="side">
+        <span>Fighting for <b id="my-team"></b></span>
+        <button type="button" class="link" id="change">Change side</button>
+      </div>
+      <button type="button" class="tap-pad" id="tap">
+        <span class="tap-word" id="tap-word">TAP!</span>
+        <span class="tap-count"><b id="my-taps">0</b> taps counted</span>
+      </button>
+      <div class="rally"><div class="meter" aria-hidden="true"><i id="meter"></i></div><span id="rally">Tap fast to start a rally</span></div>
+    </div>
+  </section>`}
+
+  <section class="ranking" aria-label="Live ranking">
+    <h2>Live ranking <span id="round"></span></h2>
+    <ol id="ranks"><li class="empty">Waiting for scores…</li></ol>
+    <div class="mvp" id="mvp" hidden>
+      <h3>Top tappers</h3>
+      <ol id="leaders"></ol>
+    </div>
+  </section>
+
+  <aside class="invite">
+    <img id="qr" alt="QR code to join the game" width="240" height="240" hidden>
+    <div>
+      <h2>${isScreen ? 'Scan to fight' : 'Bring backup'}</h2>
+      <p class="url">${esc(joinUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</p>
+      ${isScreen ? '' : '<div class="invite-actions"><button type="button" class="link" id="share">Share link</button><a class="link" href="?screen=1">Projector view</a></div>'}
+    </div>
+  </aside>
+`;
+
+const $ = (id) => document.getElementById(id);
+
+$('icon-human').innerHTML = sprite('human');
+$('icon-bot').innerHTML = sprite('bot');
+
+QRCode.toDataURL(joinUrl, { margin: 2, width: 480, color: { dark: '#10121d', light: '#faf6dc' } })
+  .then((src) => {
+    $('qr').src = src;
+    $('qr').hidden = false;
+  })
+  .catch(() => {}); // the printed URL still works
+
+const nameOf = (id) => state?.teams.find((t) => t.id === id)?.name ?? BY_ID[id]?.name ?? 'Nobody';
+const survivors = (teams) =>
+  teams.filter((t) => t.owner === t.id).sort((a, b) => b.score - a.score);
+const myTeamId = () => {
+  const id = state?.me?.team;
+  if (!id) return null;
+  return state.teams.find((t) => t.id === id)?.owner ?? id;
+};
+
+function toast(message) {
+  const el = $('toast');
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), 2600);
+}
+
+function renderCountdown() {
+  if (!state) return;
+  const left = Math.max(0, Math.ceil((Date.parse(state.endsAt) - Date.now()) / 1000) || 0);
+  const el = $('countdown');
+  el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  el.classList.toggle('urgent', state.phase === 'battle' && left > 0 && left <= 10);
+  $('phase-label').textContent =
+    state.phase === 'battle' ? (left <= 10 ? 'Final push' : 'Battle ends')
+      : state.phase === 'break' ? 'Next battle' : 'New game';
+}
+
+function renderBanner() {
+  const { phase, winner, loser } = state;
+  const banner = $('banner');
+  const key = `${state.roundId}:${phase}:${winner}:${loser}`;
+  const alive = survivors(state.teams);
+  let title;
+  let sub;
+
+  if (phase === 'crown') {
+    title = `${nameOf(winner)} rules the Megacity!`;
+    sub = 'All six boroughs, one crown. A new game starts soon.';
+  } else if (phase === 'break') {
+    title = winner && loser ? `${nameOf(winner)} takes over ${nameOf(loser)}!` : 'Battle over';
+    sub = loser ? `${nameOf(loser)} players now fight for ${nameOf(winner)}.` : 'Catch your breath.';
+  } else {
+    const [first, second] = alive;
+    if (!first || !first.score) {
+      title = `${alive.length} boroughs. Go!`;
+      sub = 'The lowest score gets swallowed when the clock hits zero.';
+    } else {
+      const gap = first.score - (second?.score ?? 0);
+      title = gap ? `${first.name} leads by ${num(gap)}` : 'Dead heat at the top!';
+      const last = alive[alive.length - 1];
+      sub = last && last !== first ? `${last.name} is in the danger zone.` : 'Hold the line.';
+    }
+  }
+
+  $('headline').textContent = title;
+  $('subline').textContent = sub;
+  banner.style.setProperty('--team', phase === 'battle' ? colorOf(alive[0]?.id) : colorOf(winner));
+  if (banner.dataset.key !== key) {
+    banner.dataset.key = key;
+    banner.classList.toggle('merger', phase === 'break');
+    banner.classList.toggle('is-crown', phase === 'crown');
+    $('banner-art').innerHTML = phase === 'crown' ? `<span class="crown">${sprite('crown')}</span>` : '';
+  }
+}
+
+function renderMapArea() {
+  const { teams, winner, loser, phase } = state;
+  const key = JSON.stringify([teams.map((t) => [t.id, t.owner]), winner, loser, phase]);
+  if (key === mapKey) return;
+  mapKey = key;
+  $('map').innerHTML = renderMap(teams, { winner, loser, phase });
+  const now = Date.now();
+  for (const [id, until] of capturedUntil) {
+    if (until <= now) capturedUntil.delete(id);
+    else $('map').querySelectorAll(`[data-borough="${id}"]`).forEach((el) => el.classList.add('captured'));
+  }
+  placeLabels();
+}
+
+// Names sit over each land mass, unless the map art already draws its own text.
+function placeLabels() {
+  const layer = $('map-labels');
+  layer.innerHTML = '';
+  if (!state || $('map').querySelector('svg text')) return;
+  const box = layer.getBoundingClientRect();
+  for (const team of state.teams) {
+    const land = $('map').querySelector(`[data-borough="${team.id}"]`);
+    const r = land?.getBoundingClientRect();
+    if (!r?.width) continue;
+    const label = document.createElement('span');
+    label.textContent = team.name;
+    label.style.left = `${r.left + r.width / 2 - box.left}px`;
+    label.style.top = `${r.top + r.height / 2 - box.top}px`;
+    layer.append(label);
+  }
+}
+new ResizeObserver(() => placeLabels()).observe($('map'));
+
+function renderRanking() {
+  const alive = survivors(state.teams);
+  const merged = state.teams.filter((t) => t.owner !== t.id);
+  const top = Math.max(1, ...alive.map((t) => t.score));
+  const mine = myTeamId();
+  $('round').textContent = `Round ${state.round}`;
+  $('ranks').innerHTML =
+    alive.map((t, i) => {
+      const danger = state.phase === 'battle' && alive.length > 1 && i === alive.length - 1 && alive[0].score > t.score;
+      return `
+      <li class="rank${t.id === mine ? ' mine' : ''}" style="--team:${colorOf(t.id)};--fill:${t.score / top}">
+        <span class="place">${i + 1}</span>
+        <span class="rank-name">${esc(t.name)}${t.id === mine ? ' <em>you</em>' : ''}${danger ? ' <em class="danger">at risk</em>' : ''}</span>
+        <b class="score">${num(t.score)}</b>
+        <span class="crew">${num(t.humans)} human${t.humans === 1 ? '' : 's'} · ${num(t.bots)} bot${t.bots === 1 ? '' : 's'}</span>
+      </li>`;
+    }).join('') +
+    merged.map((t) => `
+      <li class="rank merged" style="--team:${colorOf(t.owner)}">
+        <span class="place">×</span>
+        <span class="rank-name">${esc(t.name)}</span>
+        <span class="score">joined ${esc(nameOf(t.owner))}</span>
+      </li>`).join('');
+
+  const leaders = (state.leaders ?? []).slice(0, 5);
+  $('mvp').hidden = !leaders.length;
+  $('leaders').innerHTML = leaders
+    .map((l) => `<li><span>${esc(l.name || 'Anonymous')}</span><b>${num(l.score)}</b></li>`)
+    .join('');
+}
+
+function renderControls() {
+  if (isScreen) return;
+  const mine = myTeamId();
+  document.querySelectorAll('.borough').forEach((button) => {
+    const team = state.teams.find((t) => t.id === button.dataset.team);
+    if (!team) return;
+    const merged = team.owner !== team.id;
+    button.disabled = Boolean(joining);
+    button.classList.toggle('is-merged', merged);
+    button.setAttribute('aria-pressed', String(mine === team.id));
+    button.querySelector('small').textContent =
+      joining === team.id ? 'joining…'
+        : merged ? `now ${nameOf(team.owner)}`
+          : `${num(team.humans)} human${team.humans === 1 ? '' : 's'} · ${num(team.bots)} bot${team.bots === 1 ? '' : 's'}`;
+  });
+
+  const showPicker = !mine || changingSide;
+  $('picker').hidden = !showPicker;
+  $('dock').hidden = !mine;
+  app.classList.toggle('has-team', Boolean(mine) && !changingSide);
+  if (!mine) return;
+
+  const live = state.phase === 'battle';
+  $('dock').style.setProperty('--team', colorOf(mine));
+  $('my-team').textContent = nameOf(mine);
+  $('change').textContent = changingSide ? 'Keep my side' : 'Change side';
+  $('tap').disabled = !live;
+  $('tap-word').textContent = live ? 'TAP!' : state.phase === 'crown' ? (state.winner === mine ? 'CHAMPS!' : 'GG') : 'GET READY';
+  $('my-taps').textContent = num(state.me.taps);
+  if (!live) resetCombo();
+}
+
+function onState(next) {
+  if (!next?.teams) return;
+  const prev = state;
+  state = next;
+
+  if (prev) {
+    for (const team of next.teams) {
+      const before = prev.teams.find((t) => t.id === team.id);
+      if (before && before.owner !== team.owner && team.owner !== team.id) {
+        capturedUntil.set(team.id, Date.now() + 5000);
+      }
+    }
+    if (prev.me?.team && next.me?.team && prev.me.team !== next.me.team) {
+      toast(`You now fight for ${nameOf(next.me.team)}`);
+    }
+    if (prev.roundId !== next.roundId) changingSide = false;
+  }
+
+  const [first, second] = survivors(next.teams);
+  if (next.phase === 'battle' && first?.score > (second?.score ?? 0)) {
+    if (leader.roundId === next.roundId && leader.id !== first.id) toast(`${first.name} takes the lead!`);
+    leader = { roundId: next.roundId, id: first.id };
+  }
+
+  const sum = (key) => next.teams.reduce((total, t) => total + (t[key] || 0), 0);
+  $('humans').textContent = num(sum('humans'));
+  $('bots').textContent = num(sum('bots'));
+
+  renderCountdown();
+  renderBanner();
+  renderMapArea();
+  renderRanking();
+  renderControls();
+}
+
+function onStatus(message) {
+  $('status').textContent = message;
+}
+
+async function pick(id) {
+  if (!state || joining) return;
+  const team = state.teams.find((t) => t.id === id);
+  if (!team) return;
+  joining = team.owner;
+  $('join-error').hidden = true;
+  renderControls();
+  try {
+    const result = await join(team.owner, $('nickname').value.trim());
+    changingSide = false;
+    if (result?.teams) onState(result);
+  } catch (error) {
+    $('join-error').textContent = /full|capacity/i.test(error?.message)
+      ? 'That room is full right now. Try another borough, or wait for a seat to open.'
+      : `Couldn't join: ${error?.message || 'check your connection and try again.'}`;
+    $('join-error').hidden = false;
+  } finally {
+    joining = null;
+    renderControls();
+  }
+}
+
+function resetCombo() {
+  combo = 0;
+  clearTimeout(comboTimer);
+  if (isScreen) return;
+  $('meter').style.transform = 'scaleX(0)';
+  $('rally').textContent = 'Tap fast to start a rally';
+}
+
+function punch(event) {
+  if (!state || state.phase !== 'battle' || !myTeamId()) return;
+  tap();
+  combo += 1;
+  clearTimeout(comboTimer);
+  comboTimer = setTimeout(resetCombo, 900);
+  $('meter').style.transform = `scaleX(${Math.min(1, combo / 40)})`;
+  $('rally').textContent =
+    combo >= 40 ? `MEGA RALLY ×${combo}` : combo >= 20 ? `On fire ×${combo}` : `Rally ×${combo}`;
+  navigator.vibrate?.(8);
+
+  const pad = $('tap');
+  if (pad.querySelectorAll('.pop').length > 8) return;
+  const r = pad.getBoundingClientRect();
+  const pop = document.createElement('i');
+  pop.className = 'pop';
+  pop.textContent = '+1';
+  pop.setAttribute('aria-hidden', 'true');
+  pop.style.left = `${event?.clientX ? event.clientX - r.left : r.width / 2}px`;
+  pop.style.top = `${event?.clientY ? event.clientY - r.top : r.height / 2}px`;
+  pad.append(pop);
+  setTimeout(() => pop.remove(), 600);
+}
+
+if (!isScreen) {
+  $('picker').addEventListener('submit', (e) => {
+    e.preventDefault();
+    $('nickname').blur();
+  });
+  document.querySelectorAll('.borough').forEach((b) => b.addEventListener('click', () => pick(b.dataset.team)));
+  $('map').addEventListener('click', (e) => {
+    const land = e.target.closest('[data-borough]');
+    if (land && !$('picker').hidden) pick(land.dataset.borough);
+  });
+  $('change').addEventListener('click', () => {
+    changingSide = !changingSide;
+    renderControls();
+  });
+  // pointerdown keeps touch latency low; click with detail 0 covers keyboards.
+  $('tap').addEventListener('pointerdown', (e) => {
+    if (e.button === 0) punch(e);
+  });
+  $('tap').addEventListener('click', (e) => {
+    if (e.detail === 0) punch();
+  });
+  $('tap').addEventListener('keydown', (e) => {
+    if (e.repeat) e.preventDefault(); // holding a key is not tapping
+  });
+  $('tap').addEventListener('contextmenu', (e) => e.preventDefault());
+  $('share').addEventListener('click', async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: '6ix Tap Wars', url: joinUrl });
+      else {
+        await navigator.clipboard.writeText(joinUrl);
+        $('share').textContent = 'Link copied';
+      }
+    } catch (error) {
+      if (error?.name !== 'AbortError') $('share').textContent = 'Copy the address above';
+    }
+  });
+}
+
+setInterval(renderCountdown, 250);
+Promise.resolve(start(onState, onStatus)).catch((error) => onStatus(error?.message || 'Could not connect. Refresh to retry.'));
