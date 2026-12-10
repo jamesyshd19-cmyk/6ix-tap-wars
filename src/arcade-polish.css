@@ -1,0 +1,217 @@
+/* Visual and tap-feel polish. Import after game.css and effects.css.
+   Styles only: no layout areas, map art, or crowd and front-page panels change. */
+
+/* ---------- Join: the six boroughs are the main action ---------- */
+.arena .picker h2 { font-size: 1.05rem; }
+.arena .borough-name { text-wrap: balance; }
+.arena .borough { position: relative; transition: translate 0.08s steps(2); }
+@media (hover: hover) {
+  .arena .borough:hover:not(:disabled):not(:active) { translate: 0 -2px; }
+}
+
+/* Your side keeps a stamped tag when the picker is open again. */
+.arena .borough[aria-pressed='true'] {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 3px #10121d, inset 0 -8px 0 #0004, 3px 3px 0 #000;
+}
+.arena .borough[aria-pressed='true']::after {
+  content: '✓ YOURS';
+  content: '✓ YOURS' / '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 5px;
+  background: var(--ink);
+  color: #10121d;
+  font: 700 0.55rem/1.2 var(--pixel);
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 #000;
+  pointer-events: none;
+}
+
+/* ---------- Tap: a team plate sits directly on the pad ---------- */
+.arena .side {
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--team) 12%, var(--bg));
+  border: 3px solid var(--team);
+  box-shadow: 4px 4px 0 #000;
+}
+.arena .side > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--muted); font-size: 0.72rem; line-height: 1.2; }
+.arena .side b { font: 700 clamp(0.95rem, 4.6vw, 1.15rem)/1.15 var(--pixel); text-shadow: 2px 2px 0 #000; }
+.arena .side .link { flex: none; text-align: right; font-size: 0.8rem; }
+.arena .side .link:disabled { color: var(--muted); text-decoration: none; font-size: 0.72rem; }
+
+/* The dock steps up once when you join. */
+.arena .dock { animation: polish-dock-in 0.28s steps(4) 1; }
+@keyframes polish-dock-in { from { opacity: 0; translate: 0 12px; } }
+
+/* Pressed: the face sinks and a hard inner frame lights up. */
+.arena .tap-pad .tap-word { transition: scale 0.06s steps(2); }
+.arena .tap-pad:active:not(:disabled) {
+  box-shadow: inset 0 0 0 6px #fffc, inset 0 0 0 10px #10121d33, 2px 2px 0 #000;
+}
+.arena .tap-pad:active:not(:disabled) .tap-word { scale: 0.92; }
+.arena .tap-count b { font: 700 1.15rem var(--pixel); font-variant-numeric: tabular-nums; }
+
+/* A square pixel burst where each finger lands. game.js places .pop at the touch point. */
+.arena .pop { font-size: 1.6rem; line-height: 1; }
+.arena .pop::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  translate: -50% -50%;
+  border: 3px solid #fffb;
+  animation: polish-burst 0.22s steps(3) forwards;
+}
+@keyframes polish-burst {
+  from { scale: 0.5; }
+  to { scale: 1.5; opacity: 0; }
+}
+
+/* The rally meter reads as ten pixel cells. */
+.arena .meter { height: 14px; position: relative; }
+.arena .meter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--bg) calc(10% - 2px) 10%);
+}
+
+/* ---------- Ranking: find your borough at a glance ---------- */
+.arena .rank.mine { outline: 3px solid var(--ink); outline-offset: -3px; }
+.arena .rank.mine.in-danger { outline-color: #ffe600; }
+.arena .rank.mine .rank-name em:not(.danger) {
+  display: inline-block;
+  padding: 1px 5px;
+  background: var(--team);
+  color: #10121d;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* The sound switch keeps its small look with a finger-sized hit area. */
+.arena .clock [data-arcade-sound] { position: relative; }
+.arena .clock [data-arcade-sound]::after { content: ''; position: absolute; inset: -9px -4px; }
+
+/* ---------- Phone: less chrome above the controls ---------- */
+@media (max-width: 759px) {
+  .arena:not(.is-screen) .clock {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: end;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 4px;
+  }
+  .arena:not(.is-screen) .clock [data-arcade-sound] { grid-area: 1 / 2; margin: 0 !important; justify-self: end; }
+  .arena:not(.is-screen) #phase-label { grid-area: 1 / 1; justify-self: end; }
+  .arena:not(.is-screen) .clock .countdown { grid-area: 2 / 1 / 3 / -1; justify-self: end; }
+
+  .arena:not(.is-screen) .nick { flex-direction: row; align-items: center; gap: 10px; }
+  .arena:not(.is-screen) .nick > span { flex: 0 0 6em; line-height: 1.3; }
+  .arena:not(.is-screen) .nick input { min-width: 0; }
+  .arena:not(.is-screen) .boroughs { padding: 4px 3px 3px; margin-inline: -3px; }
+  .arena:not(.is-screen) .borough { min-height: 66px; }
+
+  .arena.has-team .brand p { display: none; }
+  .arena.has-team:not(.is-screen) .tap-pad { min-height: clamp(150px, 31svh, 280px); }
+}
+
+@media (max-width: 759px) and (max-height: 680px) {
+  /* Short screens: the label takes its own line so the header stays two rows high. */
+  .arena:not(.is-screen) .clock { row-gap: 0; column-gap: 6px; }
+  .arena:not(.is-screen) #phase-label { grid-area: 1 / 1 / 2 / -1; }
+  .arena:not(.is-screen) .clock [data-arcade-sound] { grid-area: 2 / 1; }
+  .arena:not(.is-screen) .clock .countdown { grid-area: 2 / 2; }
+  .arena:not(.is-screen) .picker h2 { font-size: 0.9rem; }
+  .arena:not(.is-screen) .borough { min-height: 50px; }
+  .arena:not(.is-screen) .boroughs { padding-block: 3px 2px; }
+  .arena.has-team:not(.is-screen) { gap: 6px; }
+  .arena.has-team:not(.is-screen) .stage { gap: 4px; }
+  .arena.has-team:not(.is-screen) .banner { min-height: 0; padding-block: 4px; }
+  .arena.has-team:not(.is-screen) .dock { gap: 6px; }
+  .arena.has-team:not(.is-screen) .side { padding-block: 0; }
+  .arena.has-team:not(.is-screen) .side .link { min-height: 40px; }
+  .arena.has-team:not(.is-screen) .tap-pad { min-height: 148px; gap: 6px; }
+}
+
+@media (max-width: 359px) {
+  .arena:not(.is-screen) .borough { padding-inline: 1px; }
+  .arena:not(.is-screen) .borough small { font-size: 0.6rem; letter-spacing: -0.01em; }
+}
+
+/* ---------- Projector: readable from the back of the room ---------- */
+@media (min-width: 900px) and (orientation: landscape) {
+  /* The map frame has spare width at 16:9, so the standings and QR take it. */
+  .arena.is-screen { grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 680px); }
+
+  .arena.is-screen .banner h2 { font-size: clamp(1.2rem, min(2.65vw, 5.4vh), 3.6rem); }
+
+  /* One header band instead of three stacked lines. */
+  .arena.is-screen .clock {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    column-gap: 1.4vw;
+    row-gap: 0.6vh;
+  }
+  .arena.is-screen #phase-label { grid-area: 1 / 1; justify-self: end; }
+  .arena.is-screen .clock [data-arcade-sound] { grid-area: 2 / 1; justify-self: end; margin: 0 !important; }
+  .arena.is-screen .clock .countdown { grid-area: 1 / 2 / 3 / 3; }
+
+  .arena.is-screen #ranks { gap: 0.7vh; }
+  .arena.is-screen .rank { grid-template-columns: clamp(30px, 4.6vh, 70px) minmax(0, 1fr) auto; column-gap: 0.8vw; padding-left: 0.5vw; }
+  .arena.is-screen .place {
+    display: grid;
+    place-items: center;
+    align-self: center;
+    height: clamp(30px, 4.6vh, 70px);
+    background: var(--team);
+    color: #10121d;
+    font-size: clamp(1rem, 2.8vh, 2.6rem);
+  }
+  .arena.is-screen .rank-name { font-size: clamp(1rem, min(1.7vw, 2.9vh), 2.5rem); }
+  .arena.is-screen .score { font-size: clamp(1.15rem, min(2.2vw, 3.6vh), 3.2rem); line-height: 1; }
+  .arena.is-screen .crew { font-size: clamp(0.75rem, min(1.05vw, 1.7vh), 1.4rem); color: #c9cde0; }
+  .arena.is-screen .rank.in-danger .crew { color: var(--ink); }
+  .arena.is-screen .rank.merged .place { background: none; color: var(--muted); }
+
+  /* At the crown, fallen boroughs fold to one line so the front page card fits below. */
+  .arena.is-screen .ranking:has(.front-page:not([hidden])) #ranks { gap: 0.35vh; }
+  .arena.is-screen .ranking:has(.front-page:not([hidden])) .front-page { padding-block: 4px; }
+  .arena.is-screen .ranking:has(.front-page:not([hidden])) .rank.merged { padding-block: 0 0.8vh; line-height: 1; }
+  .arena.is-screen .ranking:has(.front-page:not([hidden])) .rank.merged .crew { display: none; }
+  .arena.is-screen .ranking:has(.front-page:not([hidden])) .rank.merged .rank-name { font-size: clamp(0.85rem, 2.1vh, 1.6rem); }
+  .arena.is-screen .ranking:has(.front-page:not([hidden])) .rank.merged .place { grid-row: auto; height: auto; font-size: 0.9rem; }
+
+  /* Invitation: big code, then the words, then the address to type. */
+  .arena.is-screen .invite { padding: 0.8vh; gap: 1.2vw; background: #232841; }
+  .arena.is-screen .invite img { width: clamp(160px, min(30vh, 19vw), 420px); border: 2px solid #000; }
+  .arena.is-screen .invite > div { flex: 1; }
+  .arena.is-screen .invite h2 { font-size: clamp(1.25rem, min(2.5vw, 4.4vh), 3.4rem); line-height: 1.15; text-shadow: 3px 3px 0 #000; text-wrap: balance; }
+  .arena.is-screen .url {
+    margin-top: 1.2vh;
+    padding-top: 1.2vh;
+    border-top: 3px solid var(--line);
+    font-size: clamp(0.85rem, min(1.12vw, 2.4vh), 1.7rem);
+    letter-spacing: -0.01em;
+    font-weight: 700;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .arena.is-screen .invite-actions { column-gap: 12px; margin-top: 0.4vh; }
+  .arena.is-screen .invite .link { text-align: left; color: var(--muted); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena .dock, .arena .pop::before { animation: none; }
+  .arena .borough, .arena .tap-pad .tap-word { transition: none; }
+  .arena .borough:hover:not(:disabled):not(:active),
+  .arena .tap-pad:active:not(:disabled) .tap-word { translate: none; scale: none; }
+  /* The inner frame above still changes on press, so taps stay visible without movement. */
+}

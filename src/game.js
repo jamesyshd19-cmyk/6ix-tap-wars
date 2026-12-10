@@ -7,6 +7,7 @@ import QRCode from 'qrcode';
 import { AMALGAMATION_FACTS, TEAMS as BOROUGH_COPY } from './copy.js';
 import './game.css';
 import './effects.css';
+import './arcade-polish.css';
 import { renderMap, sprite } from './map.js';
 import { TEAM_COLORS } from './team-colors.js';
 import { start, join, tap, refreshCrowd, crowdPlay } from './live.js';
