@@ -1,12 +1,14 @@
 import { GEO, project } from './geography.js';
 import { TEAMS } from './copy.js';
 import { boroughLines } from './border-lines.js';
+import { TEAM_COLORS } from './team-colors.js';
 
 const names = new Map(TEAMS.map(team => [team.id,team.name]));
-const colors = new Map(Object.entries({
-  etobicoke:'#ff9254', york:'#f5cb51', 'north-york':'#a689ff',
-  toronto:'#39dcc5', 'east-york':'#ef719d', scarborough:'#64abff',
-}));
+const colors = new Map(Object.entries(TEAM_COLORS));
+// How strongly land takes its owner's colour. Captured land is stronger so a takeover reads
+// from across a room; both stay translucent so streets, trees and the beach show through.
+const HOME_TINT = .46;
+const HELD_TINT = .62;
 const codes = {etobicoke:'ET',york:'YK','north-york':'NY',toronto:'TO','east-york':'EY',scarborough:'SC'};
 const layers = {
   terrain: [
@@ -56,10 +58,10 @@ export function renderMap(teams = [], {winner,loser,phase,previousOwners} = {}) 
     labels.push(`<g transform="translate(${id === 'etobicoke' ? cx-14 : cx} ${id === 'york' ? cy-5 : cy})" pointer-events="none"><g class="map-label">
       <rect x="${-width/2}" y="-6" width="${width}" height="12" rx="1" fill="#263b39" fill-opacity=".93"/>
       <rect x="${-width/2}" y="-6" width="3" height="12" fill="${paint}"/>
-      <text x="2" y="3" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#fff7dd">${text}</text>${held ? `<g transform="translate(0 6)"><rect x="-7" width="14" height="8" fill="${paint}"/><text y="7" text-anchor="middle" font-family="monospace" font-size="7" font-weight="bold" fill="#182c30">${codes[owner]}</text></g>` : ''}</g></g>`);
+      <text x="2" y="3" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#fff7dd">${text}</text>${held ? `<g transform="translate(0 6)"><rect x="-7" width="14" height="8" fill="${paint}"/><text y="7" text-anchor="middle" font-family="monospace" font-size="7" font-weight="bold" fill="#10121d">${codes[owner]}</text></g>` : ''}</g></g>`);
     const wipe = changed ? `<path class="capture-wipe" d="${path}" fill-rule="evenodd" fill="${colors.get(loser)}" opacity=".72"/>` : '';
     return `<path id="land-${id}" d="${path}" data-borough="${id}" class="${held ? 'captured' : ''}" fill-rule="evenodd"
-      fill="${paint}" fill-opacity="${held ? '.32' : '.16'}"><title>${name} · ${names.get(owner)}</title></path>${wipe}`;
+      fill="${paint}" fill-opacity="${held ? HELD_TINT : HOME_TINT}"><title>${name} · ${names.get(owner)}</title></path>${wipe}`;
   }).join('');
   // Each shared border is drawn once, on the art's pixel grid. The second copy of each
   // line keeps it one screen pixel wide when the map is zoomed out.

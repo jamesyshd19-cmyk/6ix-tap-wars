@@ -7,16 +7,17 @@ import { AMALGAMATION_FACTS, TEAMS as BOROUGH_COPY } from './copy.js';
 import './game.css';
 import './effects.css';
 import { renderMap, sprite } from './map.js';
+import { TEAM_COLORS } from './team-colors.js';
 import { start, join, tap, refreshCrowd, crowdPlay } from './live.js';
 
 const TEAMS = [
-  ['etobicoke', 'Etobicoke', '#ff9254'],
-  ['york', 'York', '#f5cb51'],
-  ['north-york', 'North York', '#a689ff'],
-  ['toronto', 'Toronto', '#39dcc5'],
-  ['east-york', 'East York', '#ef719d'],
-  ['scarborough', 'Scarborough', '#64abff'],
-].map(([id, name, color]) => ({ id, name, color }));
+  ['etobicoke', 'Etobicoke'],
+  ['york', 'York'],
+  ['north-york', 'North York'],
+  ['toronto', 'Toronto'],
+  ['east-york', 'East York'],
+  ['scarborough', 'Scarborough'],
+].map(([id, name]) => ({ id, name, color: TEAM_COLORS[id] }));
 const BY_ID = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
 const CRIES = {
   etobicoke: 'Etobicoke rolls!',

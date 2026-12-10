@@ -2,13 +2,10 @@
 // borough to fall. It never touches seats or scores. All text is set with
 // textContent, and team names come from copy.js rather than the network.
 import { TEAMS } from './copy.js';
+import { TEAM_COLORS } from './team-colors.js';
 import './crowd.css';
 
 const LOCK_MS = 10_000;
-const COLORS = {
-  etobicoke: '#ff9254', york: '#f5cb51', 'north-york': '#a689ff',
-  toronto: '#39dcc5', 'east-york': '#ef719d', scarborough: '#64abff',
-};
 const NAMES = Object.fromEntries(TEAMS.map((t) => [t.id, t.name]));
 
 // Original pixel art, one rect per block: [x, y, width, height, class].
@@ -74,7 +71,7 @@ export function crowdView(arena, crowd, now = Date.now()) {
 }
 
 const chips = (action) => TEAMS.map(({ id, name }) =>
-  `<button type="button" class="crowd-chip" data-action="${action}" data-team="${id}" style="--chip:${COLORS[id]}" aria-pressed="false">${name}</button>`).join('');
+  `<button type="button" class="crowd-chip" data-action="${action}" data-team="${id}" style="--chip:${TEAM_COLORS[id]}" aria-pressed="false">${name}</button>`).join('');
 
 const panel = (isScreen) => {
   const head = `
@@ -144,7 +141,7 @@ export function bindCrowd({ root, isScreen, play }) {
     const outcome = counting ? 'Counting the calls…' : view.outcome;
     const personal = counting ? '' : view.personal;
 
-    root.style.setProperty('--lit', COLORS[view.lit] ?? '#c9cde0');
+    root.style.setProperty('--lit', TEAM_COLORS[view.lit] ?? '#c9cde0');
     root.classList.toggle('is-lit', Boolean(view.lit));
 
     if (isScreen) {

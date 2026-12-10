@@ -1,17 +1,8 @@
 // Front Page: after a real (live) crown, offer a shareable pixel newspaper PNG.
 // The page is drawn on a canvas with a built-in bitmap font: no fonts, images or network.
 // Sharing only ever starts from a button press. Nothing is shared automatically.
+import { TEAM_COLORS } from './team-colors.js';
 import './front-page.css';
-
-// Matches the team palette in game.js.
-const COLORS = {
-  etobicoke: '#ff9254',
-  york: '#f5cb51',
-  'north-york': '#a689ff',
-  toronto: '#39dcc5',
-  'east-york': '#ef719d',
-  scarborough: '#64abff',
-};
 
 // Logical page is 216 x 270 pixels, scaled 5x to a 1080 x 1350 (4:5) PNG.
 export const PAGE = { width: 216, height: 270, scale: 5 };
@@ -110,7 +101,7 @@ export function frontPageResult(snapshot, now = new Date()) {
   const pick = (id) => {
     const team = teams.find((t) => t?.id === id);
     if (!team || !Number.isFinite(Number(team.score))) return null;
-    return { id, name: String(team.name || id), score: Number(team.score), color: COLORS[id] ?? GOLD };
+    return { id, name: String(team.name || id), score: Number(team.score), color: TEAM_COLORS[id] ?? GOLD };
   };
   const champion = pick(winner);
   const runnerUp = pick(loser);

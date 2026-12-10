@@ -1,7 +1,7 @@
 # 6ix Tap Wars · Megacity Royale
 Static Vite site on Vercel with anonymous Supabase Auth, server-authoritative Postgres RPC and browser polling every 2 seconds. No client-clock scoring. One global arena.
 ## Contracts
-IDs in this order: etobicoke, york, north-york, toronto, east-york, scarborough. Palette respectively #ff9254, #f5cb51, #a689ff, #39dcc5, #ef719d, #64abff.
+IDs in this order: etobicoke, york, north-york, toronto, east-york, scarborough. Team colours live only in src/team-colors.js.
 Database RPC arena_state(), arena_join(p_team text,p_name text), arena_tap(p_round text,p_count integer). Each returns identical JSON: {roundId:string,round:number,phase:'battle'|'break'|'crown',endsAt:ISO timestamp,teams:[{id,name,owner,score,humans,bots}],me:{team:string|null,name:string,taps:number},winner:string|null,loser:string|null,leaders:[{name,score}]}. owner is current surviving id; original six always returned. Use 60s battle, 30s break. JWT auth.uid owns seats. Leases, lock-safe reassignment, bots slower than humans, fair tiebreaks and expiry.
 Client src/live.js exports start(onState,onStatus), join(team,name), tap(). onStatus gets human-readable string. VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY. Batch taps capped and scoped to round. Views import these and call start once.
 src/map.js exports renderMap(teams,{winner,loser,phase}={}) returning SVG markup with land elements data-borough=id, color by current owner; export sprite(kind) returning SVG for bot, human, crown. src/effects.css targets [data-borough].captured, .tap-pad:active, .countdown.urgent, .crown and .merger. Accessibility reduced motion. 

@@ -48,12 +48,12 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 
 /* stage */
 .stage { grid-area: stage; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.banner { --team: var(--gold); display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: color-mix(in srgb, var(--team) 10%, var(--panel)); border: 3px solid var(--team); box-shadow: 4px 4px 0 #000; min-height: 62px; }
+.banner { --team: var(--gold); display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: color-mix(in srgb, var(--team) 10%, var(--bg)); border: 3px solid var(--team); box-shadow: 4px 4px 0 #000; min-height: 62px; }
 .banner h2 { font-size: clamp(0.9rem, 4vw, 1.3rem); color: var(--team); text-shadow: 2px 2px 0 #000; text-wrap: balance; }
 .banner p { color: var(--muted); font-size: 0.82rem; margin-top: 3px; text-wrap: pretty; }
 .banner #banner-art:empty { display: none; }
 .banner .crown, .banner .crown svg { display: block; width: 48px; height: 48px; }
-.banner.is-crown { background: color-mix(in srgb, var(--team) 22%, var(--panel)); }
+.banner.is-crown { background: color-mix(in srgb, var(--team) 16%, var(--bg)); }
 
 /* The frame keeps the map art's 640 x 360 shape, so there are no empty bands around it. */
 .map-wrap {
@@ -146,14 +146,14 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 .rank::before, .rank::after { content: ''; position: absolute; left: 0; bottom: 0; height: 7px; width: 100%; }
 .rank::before { background: #0006; }
 .rank::after { background: var(--team); transform: scaleX(var(--fill)); transform-origin: left; transition: transform 0.6s ease-out; }
-.rank.leading { background: color-mix(in srgb, var(--team) 20%, var(--panel)); }
+.rank.leading { background: color-mix(in srgb, var(--team) 16%, var(--bg)); }
 .rank.mine { outline: 2px solid var(--team); }
 .place { font: 700 0.9rem var(--pixel); color: var(--team); grid-row: span 2; }
 .rank-name { font-weight: 700; font-size: 0.92rem; }
 .rank-name em { font: 400 0.65rem var(--pixel); color: var(--muted); margin-left: 4px; }
 .rank-name em.danger { display: inline-block; font-weight: 700; color: #10121d; background: #ffe600; padding: 1px 5px; white-space: nowrap; animation: danger-badge 1s steps(1, end) infinite; }
 .rank.in-danger { background: #5c0f1c; outline: 3px solid #ffe600; outline-offset: -3px; animation: danger-row 1s steps(1, end) infinite; }
-.rank.in-danger .crew { color: var(--ink); }
+.rank.in-danger .crew, .rank.in-danger .place { color: var(--ink); }
 @keyframes danger-row { 50% { background: #a3142b; } }
 @keyframes danger-badge { 50% { background: #fff; } }
 .score { font: 700 1rem var(--pixel); font-variant-numeric: tabular-nums; }
