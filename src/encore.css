@@ -1,0 +1,67 @@
+/* Borough Encore: crown-only replay panel. Everything is scoped to .encore. */
+
+.encore {
+  --encore-ink: var(--ink, #faf6dc);
+  --encore-muted: var(--muted, #a9aec6);
+  --encore-panel: var(--panel, #191d2e);
+  --encore-line: var(--line, #313853);
+  --encore-pixel: var(--pixel, 'Silkscreen', ui-monospace, Menlo, monospace);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  color: var(--encore-ink);
+  background: var(--encore-panel);
+  border: 3px solid var(--gold, #f5cb51);
+  box-shadow: 4px 4px 0 #000;
+}
+.encore[hidden] { display: none !important; }
+.encore h3, .encore p, .encore ol, .encore figure { margin: 0; padding: 0; }
+.encore ol { list-style: none; }
+
+.encore-head { display: grid; gap: 3px; }
+.encore-head h3 { font: 700 0.75rem/1.2 var(--encore-pixel); color: var(--gold, #f5cb51); letter-spacing: 0.08em; text-transform: uppercase; }
+.encore-title { font: 700 clamp(0.85rem, 4cqi, 1.25rem)/1.25 var(--encore-pixel); text-shadow: 2px 2px 0 #000; text-wrap: balance; }
+.encore-note { color: var(--encore-muted); font-size: 0.8rem; line-height: 1.35; text-wrap: pretty; }
+[data-kind='partial'] .encore-note, [data-kind='empty'] .encore-note { color: var(--encore-ink); border-left: 4px solid #ef719d; padding-left: 8px; }
+
+.encore-body { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 560px) {
+  .encore-body { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+}
+
+.encore-stage { position: relative; display: grid; gap: 6px; background: #0b1726; border: 2px solid var(--encore-line); padding: 6px; }
+.encore-map { display: block; width: 100%; height: auto; max-height: 46svh; }
+.encore-land path { stroke: #10121d; stroke-width: 2.4; stroke-linejoin: miter; }
+.encore-codes text { font: 700 11px var(--encore-pixel); fill: #10121d; text-anchor: middle; paint-order: stroke; stroke: #ffffffb0; stroke-width: 2px; }
+.encore-stage figcaption { --c: var(--encore-ink); font: 700 clamp(0.6rem, 2.8cqi, 0.95rem)/1.25 var(--encore-pixel); color: var(--c); text-align: center; text-shadow: 2px 2px 0 #000; min-height: 1.25em; }
+
+.encore-steps { display: grid; gap: 6px; align-content: start; }
+.encore-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: center; padding: 6px 8px; background: #10121d; border: 2px solid var(--encore-line); font-size: clamp(0.78rem, 2.6cqi, 1rem); line-height: 1.3; }
+.encore-steps li.is-pending { opacity: 0.28; }
+.encore-steps li.is-current { border-color: var(--gold, #f5cb51); }
+.encore-round { font: 700 0.75rem var(--encore-pixel); color: var(--encore-muted); }
+.encore-move b { white-space: nowrap; }
+.encore-swatch { display: inline-block; width: 0.85em; height: 0.85em; margin: 0 0.3em 0 0.15em; vertical-align: -0.05em; background: var(--c); box-shadow: 0 0 0 2px #000, 2px 2px 0 2px #000; }
+.encore-tiles { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; }
+.encore-tiles i { font: 700 0.6rem/1 var(--encore-pixel); font-style: normal; color: #10121d; background: var(--c); padding: 3px 4px; box-shadow: 2px 2px 0 #000; }
+
+.encore-again { align-self: start; min-height: 44px; padding: 0 14px; font: 700 0.7rem var(--encore-pixel); color: #10121d; background: var(--gold, #f5cb51); border: 0; box-shadow: inset 0 -4px 0 #0004, 3px 3px 0 #000; cursor: pointer; }
+.encore-again:active { translate: 2px 2px; box-shadow: inset 0 -2px 0 #0004, 1px 1px 0 #000; }
+.encore-again:focus-visible { outline: 3px solid var(--encore-ink); outline-offset: 3px; }
+
+/* Projector: larger type, same layout. */
+.is-screen .encore { padding: 16px; }
+.is-screen .encore-steps li { font-size: clamp(0.9rem, 2.4cqi, 1.2rem); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .encore-steps li { transition: opacity 0.24s steps(3), border-color 0.24s steps(2); }
+  .encore-land path.is-taking { stroke: #fff; stroke-width: 3.2; animation: encore-blink 0.36s steps(1, end) infinite; }
+  .encore-land path.is-taken { transform-box: fill-box; transform-origin: center; animation: encore-land 0.42s steps(3, end); }
+  .encore-stage figcaption { animation: encore-caption 0.3s steps(3, end); }
+}
+@keyframes encore-blink { 50% { fill-opacity: 0.35; } }
+@keyframes encore-land { from { scale: 1.08; filter: brightness(1.6); } }
+@keyframes encore-caption { from { translate: 0 -4px; opacity: 0.4; } }
