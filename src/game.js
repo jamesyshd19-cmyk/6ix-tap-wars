@@ -1,3 +1,4 @@
+import {bindFrontPage} from './front-page.js';
 import {setupSound,tapSound,countdownSound} from './arcade-sound.js';
 import {bindPitch} from './pitch-controls.js';
 import {bindMapCamera} from './map-camera.js';
@@ -153,6 +154,7 @@ app.innerHTML = `
 `;
 
 const $ = (id) => document.getElementById(id);
+const updateFrontPage = bindFrontPage(document.querySelector('.ranking'));
 
 $('map').innerHTML = renderMap([]);
 bindMapCamera();
@@ -416,6 +418,7 @@ function onState(next) {
   $('history').textContent = AMALGAMATION_FACTS[(next.round - 1) % AMALGAMATION_FACTS.length];
   renderCountdown();
   renderBanner();
+  updateFrontPage(next, pitching);
   renderMapArea(prev);
   renderRanking();
   renderControls();
@@ -540,6 +543,7 @@ bindPitch({
     if (!active) {
       if (liveSnapshot) onState(liveSnapshot);
       else {
+        updateFrontPage(null, false);
         $('headline').textContent = 'Connecting to the live arena…';
         $('map').innerHTML = renderMap([]);
         $('ranks').replaceChildren();
