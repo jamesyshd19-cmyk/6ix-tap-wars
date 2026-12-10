@@ -15,7 +15,9 @@ const TEAMS = [
 ].map(([id, name, color]) => ({ id, name, color }));
 const BY_ID = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
 
-const isScreen = new URLSearchParams(location.search).get('screen') === '1';
+const params = new URLSearchParams(location.search);
+const isDemo = params.get('demo') === '1';
+const isScreen = isDemo || params.get('screen') === '1';
 const joinUrl = location.origin + location.pathname;
 
 const esc = (value) =>
@@ -39,7 +41,7 @@ app.innerHTML = `
   <header class="top">
     <div class="brand">
       <h1><b>6IX</b> TAP WARS</h1>
-      <p>Megacity Royale</p>
+      <p>${isDemo ? 'Megacity Royale · Bots-only demo' : 'Megacity Royale'}</p>
     </div>
     <div class="clock">
       <span id="phase-label">Connecting</span>
@@ -109,7 +111,7 @@ app.innerHTML = `
     <div>
       <h2>${isScreen ? 'Scan to fight' : 'Bring backup'}</h2>
       <p class="url">${esc(joinUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</p>
-      ${isScreen ? '' : '<div class="invite-actions"><button type="button" class="link" id="share">Share link</button><a class="link" href="?screen=1">Projector view</a></div>'}
+      ${isScreen ? (isDemo ? '<a class="link" href="?screen=1">Switch to live projector</a>' : '<a class="link" href="?demo=1">Watch bots-only demo</a>') : '<div class="invite-actions"><button type="button" class="link" id="share">Share link</button><a class="link" href="?screen=1">Projector view</a></div>'}
     </div>
   </aside>
   <footer class="history" id="history"></footer>
@@ -179,7 +181,7 @@ function renderBanner() {
       const gap = first.score - (second?.score ?? 0);
       title = gap ? `${first.name} leads by ${num(gap)}` : 'Dead heat at the top!';
       const last = alive[alive.length - 1];
-      sub = last && last !== first ? `${last.name} is in the danger zone.` : 'Hold the line.';
+      sub = last && alive.at(-2)?.score > last.score ? `${last.name} is in the danger zone.` : 'Tap to break the tie.';
     }
   }
 
@@ -235,7 +237,7 @@ function renderRanking() {
   $('round').textContent = `Round ${state.round}`;
   $('ranks').innerHTML =
     alive.map((t, i) => {
-      const danger = state.phase === 'battle' && alive.length > 1 && i === alive.length - 1 && alive[0].score > t.score;
+      const danger = state.phase === 'battle' && alive.length > 1 && i === alive.length - 1 && alive[i - 1]?.score > t.score;
       return `
       <li class="rank${t.id === mine ? ' mine' : ''}" style="--team:${colorOf(t.id)};--fill:${t.score / top}">
         <span class="place">${i + 1}</span>
@@ -283,7 +285,9 @@ function renderControls() {
   const live = state.phase === 'battle';
   $('dock').style.setProperty('--team', colorOf(mine));
   $('my-team').textContent = nameOf(mine);
-  $('change').textContent = changingSide ? 'Keep my side' : 'Change side';
+  const locked = live && state.me.taps > 0;
+  $('change').disabled = locked;
+  $('change').textContent = locked ? 'Switch at the break' : changingSide ? 'Keep my side' : 'Change side';
   $('tap').disabled = !live;
   $('tap-word').textContent = live ? 'TAP!' : state.phase === 'crown' ? (state.winner === mine ? 'CHAMPS!' : 'GG') : 'GET READY';
   $('my-taps').textContent = num(state.me.taps);
@@ -427,4 +431,5 @@ if (!isScreen) {
 }
 
 setInterval(renderCountdown, 250);
-Promise.resolve(start(onState, onStatus)).catch((error) => onStatus(error?.message || 'Could not connect. Refresh to retry.'));
+const launch = isDemo ? import('./pitch.js').then(({startPitch}) => startPitch(onState, onStatus)) : start(onState, onStatus);
+Promise.resolve(launch).catch((error) => onStatus(error?.message || 'Could not connect. Refresh to retry.'));
