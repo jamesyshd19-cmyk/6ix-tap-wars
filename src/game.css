@@ -55,11 +55,11 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 .banner .crown, .banner .crown svg { display: block; width: 48px; height: 48px; }
 .banner.is-crown { background: color-mix(in srgb, var(--team) 22%, var(--panel)); }
 
-/* The frame keeps the map art's 420 x 201 shape, so there are no empty bands around it. */
+/* The frame keeps the map art's 640 x 360 shape, so there are no empty bands around it. */
 .map-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 420 / 201;
+  aspect-ratio: 640 / 360;
   flex: none;
   border: 2px solid var(--line);
   background: #0b1726;

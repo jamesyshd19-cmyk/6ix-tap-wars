@@ -25,7 +25,7 @@ On January 1, 1998, Metro Toronto ended and its six municipalities became one Ci
 2. Players scan the QR code, optionally enter a nickname, then pick a borough (up to 16 characters). Without one, they get a generated name.
 3. Players tap the pad to score. The server caps the scoring rate.
 
-Open `/?demo=1` for an accelerated, clearly labelled bots-only demonstration. This display runs locally and the QR code points players to the live game.
+Press **P** or choose **Start 30-second bot battle** to run a standalone pitch battle. Six teams of five bots compete for 30 seconds. Press P again to replay. The projector keeps its QR pointed at the live room. Open the game once online before presenting so the pitch can reopen offline.
 
 ## Run locally
 
@@ -79,3 +79,7 @@ The production site was tested with two independent Chrome sessions. A phone-siz
 - `src/game.css`, `src/effects.css`: styles and animations
 - `public/`: icon and social card
 - `supabase/migrations/`: database schema, game rules and public functions
+
+## Map credits
+
+Contains information licensed under the Open Government Licence – Toronto. The map draws its six territories from the City’s former municipality boundaries and water polygons. Downtown includes 84 building footprints with City-reported LiDAR heights. The landmark sprites, surrounding neighbourhoods, vegetation, and roads are illustrated at game scale. [Former Municipality Boundaries](https://open.toronto.ca/dataset/former-municipality-boundaries/) · [Toronto Land and Water Area](https://gis.toronto.ca/arcgis/rest/services/cot_geospatial27/MapServer/40) · [3D Massing](https://open.toronto.ca/dataset/3d-massing/) · [Licence](https://open.toronto.ca/open-data-licence/)
