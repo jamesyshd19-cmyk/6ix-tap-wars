@@ -49,3 +49,22 @@
 }
 #map .pixel-detail, .map-detail #map .pixel-overview { display: none; }
 .map-detail #map .pixel-detail { display: inline; }
+
+/* Override phone and projector frame limits while the map owns the viewport. */
+.arena .map-wrap.map-expanded {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  aspect-ratio: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  z-index: 30;
+}
+html.map-viewport-open, html.map-viewport-open body { overflow: hidden; }
+.map-expanded .map-camera { right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); }
+.map-expanded [data-camera="fullscreen"] { background: #f5cb51; color: #141827; }

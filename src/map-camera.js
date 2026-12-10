@@ -1,4 +1,5 @@
 import './map-camera.css';
+import { bindMapFullscreen } from './fullscreen.js';
 
 // Zoom and pan for the SVG map by moving its viewBox. The camera lives outside
 // #map, so it carries over when the game replaces the SVG.
@@ -38,9 +39,11 @@ export function bindMapCamera() {
   controls.innerHTML = [
     ['in', 'Zoom in', 'M10 4v12M4 10h12'],
     ['out', 'Zoom out', 'M4 10h12'],
-    ['reset', 'Show full map', 'M4 8V4h4M12 4h4v4M16 12v4h-4M8 16H4v-4'],
+    ['reset', 'Reset map zoom', 'M4 8a6 6 0 1 1 0 5M3 3v5h5'],
+    ['fullscreen', 'Full-screen map', 'M4 8V4h4M12 4h4v4M16 12v4h-4M8 16H4v-4'],
   ].map(([action, label, d]) => `<button type="button" data-camera="${action}" aria-label="${label}" title="${label}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg></button>`).join('');
   wrap.append(controls);
+  bindMapFullscreen(wrap, controls.querySelector('[data-camera=fullscreen]'));
 
   // The SVG's own viewBox, remembered before the first change to it.
   function fullView(svg) {
@@ -80,6 +83,7 @@ export function bindMapCamera() {
     wrap.classList.toggle('map-detail', zoom >= 2);
     // aria-disabled, unlike disabled, keeps keyboard focus on the button.
     for (const button of controls.children) {
+      if (button.dataset.camera === 'fullscreen') continue;
       const off = button.dataset.camera === 'in' ? zoom >= MAX_ZOOM : zoom <= 1;
       button.setAttribute('aria-disabled', String(off));
     }
@@ -102,14 +106,14 @@ export function bindMapCamera() {
 
   controls.addEventListener('click', (e) => {
     const button = e.target.closest('[data-camera]');
-    if (button) act(button.dataset.camera);
+    if (button && button.dataset.camera !== 'fullscreen') act(button.dataset.camera);
   });
 
   wrap.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === '+' || e.key === '=') act('in');
     else if (e.key === '-') act('out');
-    else if (e.key === '0' || (e.key === 'Escape' && zoom > 1)) act('reset');
+    else if (e.key === '0' || (e.key === 'Escape' && zoom > 1 && !wrap.classList.contains('map-expanded'))) act('reset');
     else if (ARROWS[e.key] && zoom > 1) {
       cx += (ARROWS[e.key][0] * PAN) / zoom;
       cy += (ARROWS[e.key][1] * PAN) / zoom;
