@@ -1,0 +1,103 @@
+[data-borough].captured {
+  transition-property: none;
+}
+
+/* The original fill recedes over the winning fill without uncovering the map. */
+.capture-wipe {
+  pointer-events: none;
+  stroke: none;
+  animation: capture-wipe 720ms steps(9, end) forwards;
+}
+
+@keyframes capture-wipe {
+  from {
+    clip-path: polygon(
+      -25% 0, 100% 0, 100% 100%, 0 100%,
+      0 75%, -8% 75%, -8% 50%, -16% 50%, -16% 25%, -25% 25%
+    ) fill-box;
+  }
+
+  to {
+    clip-path: polygon(
+      100% 0, 100% 0, 100% 100%, 125% 100%,
+      125% 75%, 117% 75%, 117% 50%, 109% 50%, 109% 25%, 100% 25%
+    ) fill-box;
+    visibility: hidden;
+  }
+}
+
+.tap-pad:active:not(:disabled):not([aria-disabled="true"]) {
+  filter: brightness(1.12);
+  translate: 0 2px;
+}
+
+.countdown.urgent {
+  color: #ffd65a;
+  animation: countdown-tick 1s steps(1, end) infinite;
+}
+
+@keyframes countdown-tick {
+  0% {
+    text-shadow: 2px 2px #814921;
+  }
+
+  24%, 100% {
+    text-shadow: none;
+  }
+}
+
+.crown {
+  display: inline-block;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: crown-arrive 360ms steps(1, end) both;
+}
+
+@keyframes crown-arrive {
+  0% {
+    scale: .86;
+  }
+
+  35% {
+    scale: 1.16;
+  }
+
+  65% {
+    scale: .96;
+  }
+
+  85%, 100% {
+    scale: 1;
+  }
+}
+
+.merger {
+  animation: merger-emphasis 560ms steps(2, end);
+}
+
+@keyframes merger-emphasis {
+  from {
+    text-shadow: 2px 2px #814921;
+  }
+
+  to {
+    text-shadow: 2px 2px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capture-wipe {
+    visibility: hidden;
+  }
+
+  .capture-wipe,
+  .countdown.urgent,
+  .crown,
+  .merger {
+    animation: none;
+  }
+
+  .tap-pad:active:not(:disabled):not([aria-disabled="true"]) {
+    translate: none;
+  }
+}
