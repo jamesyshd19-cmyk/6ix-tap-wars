@@ -1,0 +1,76 @@
+.map-stats {
+  display: none;
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 2;
+  width: max-content;
+  max-width: 15rem;
+  max-height: calc(100% - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 7px 9px;
+  color: #faf6dc;
+  background: #10121df2;
+  border: 1px solid #faf6dc55;
+  font: 600 13px/1.25 var(--sans, system-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-expanded > .map-stats { display: block; }
+.map-stats [hidden] { display: none; }
+.map-stats span, .map-stats strong { min-width: 0; }
+
+.map-stats-clock,
+.map-stats li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-stats-clock strong { color: #ffe926; }
+.map-stats-player { margin: 5px 0; padding-block: 5px; border-block: 1px solid #faf6dc33; }
+.map-stats-player strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-stats ul { margin: 0; padding: 0; list-style: none; }
+.map-stats li { grid-template-columns: auto minmax(0, 1fr) auto; padding-block: 2px; }
+.map-stats li.is-mine { background: #faf6dc22; }
+.map-stats li.is-merged .map-stats-name { text-decoration: line-through; }
+.map-stats-swatch { width: 7px; height: 7px; background: var(--swatch); }
+.map-stats-short { display: none; }
+.map-stats-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.map-stats button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border: 0;
+  font: inherit;
+  font-weight: 800;
+  color: #10121d;
+  background: #f5cb51;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.map-stats button:disabled { opacity: .6; cursor: default; }
+.map-stats button:focus-visible { outline: 2px solid #faf6dc; outline-offset: 2px; }
+
+@media (max-width: 480px) {
+  .map-stats { width: 108px; max-width: 36%; padding: 6px; font-size: 11px; }
+  .map-stats-clock, .map-stats li { gap: 4px; }
+  .map-stats-full { display: none; }
+  .map-stats-short { display: inline; }
+}
+
+@media (min-width: 900px) {
+  .is-screen .map-stats {
+    top: max(1vw, env(safe-area-inset-top));
+    right: max(1vw, env(safe-area-inset-right));
+    padding: 10px 13px;
+    font-size: clamp(16px, 1.5vw, 30px);
+    max-width: 21rem;
+  }
+  .is-screen .map-stats-swatch { width: .6em; height: .6em; }
+}

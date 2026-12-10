@@ -1,3 +1,4 @@
+import {bindMapStats} from './map-stats.js';
 import {bindFullscreen} from './fullscreen.js';
 import './falling-buildings.css';
 import './city-motion.css';
@@ -173,6 +174,7 @@ app.innerHTML = `
 `;
 
 const $ = (id) => document.getElementById(id);
+const updateMapStats = bindMapStats(document.querySelector('.map-wrap'), {onTap: isScreen ? undefined : punch});
 const updateGuidance = bindPlayerGuidance({picker: $('picker'), dock: $('dock')});
 const updateFrontPage = bindFrontPage(document.querySelector('.ranking'));
 
@@ -460,6 +462,7 @@ function onState(next) {
   $('history').textContent = AMALGAMATION_FACTS[(next.round - 1) % AMALGAMATION_FACTS.length];
   renderCountdown();
   renderBanner();
+  updateMapStats(next, pitching);
   updateFrontPage(next, pitching);
   renderMapArea(prev);
   renderRanking();
@@ -635,6 +638,7 @@ bindPitch({
   onState, onStatus,
   onMode(active) {
     pitching = active;
+    updateMapStats(null, active);
     state = null;
     mapKey = '';
     capturedUntil.clear();
