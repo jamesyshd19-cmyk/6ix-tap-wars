@@ -7,6 +7,8 @@ const TAP_BATCH_MS = 250
 const MAX_TAPS = 12
 const REQUEST_TIMEOUT_MS = 8_000
 const MAX_BACKOFF_MS = 30_000
+const CROWD_POLL_MS = 4_000
+const CROWD_ACTIONS = new Set(['pick', 'cheer'])
 const INVALID_SESSION_CODES = new Set([
   'refresh_token_not_found', 'refresh_token_already_used', 'session_not_found', 'session_expired',
 ])
@@ -28,6 +30,12 @@ let request
 let joining = false
 let tapTimer
 let pendingTaps
+let publishCrowd
+let crowdQueue = Promise.resolve()
+let crowdBusy = 0
+let crowdSentAt = -Infinity
+let crowdRetryAt = 0
+const crowdActions = new Map()
 
 class JoinRejection extends Error {}
 
@@ -99,7 +107,8 @@ async function fetchWithTimeout(input, init) {
 
   try {
     const response = await fetch(input, { ...init, signal: controller.signal })
-    if (response.status === 429) backOff()
+    // The optional crowd extras must never pause the arena itself.
+    if (response.status === 429 && !/\/rpc\/crowd_play(?:\?|$)/.test(url)) backOff()
     // Auth treats a rejected fetch as retryable and retains the refresh token.
     if (isTokenRequest && (response.status === 429 || response.status === 408)) {
       controller.abort()
@@ -213,11 +222,73 @@ function scheduleTaps() {
   }, TAP_BATCH_MS)
 }
 
-export function start(onState, onStatus) {
+function isCrowdState(value) {
+  return Boolean(value && typeof value.roundId === 'string' &&
+    isTeamOrNull(value.pick) && isTeamOrNull(value.cheer) && isTeamOrNull(value.lit) &&
+    isCount(value.correct) && isCount(value.total) && isCount(value.calledIt))
+}
+
+// One crowd request at a time, so responses always arrive in the order they were sent.
+// It reuses the arena's session and never signs in, refreshes or touches arena status.
+function sendCrowd(action, team, round) {
+  crowdBusy += 1
+  const result = crowdQueue.then(async () => {
+    try {
+      if (!connected || round !== state.roundId || Date.now() < Math.max(retryAt, crowdRetryAt)) return null
+      crowdSentAt = Date.now()
+      const { data, error, status } = await client.rpc('crowd_play', { p_action: action, p_team: team, p_round: round })
+      if (error || !isCrowdState(data)) {
+        // A missing migration or a rate limit won't fix itself within one poll.
+        if (status === 404 || status === 429) crowdRetryAt = Date.now() + MAX_BACKOFF_MS
+        return null
+      }
+      // The battle may have moved on while this was in flight.
+      if (data.roundId !== state.roundId) return null
+      publishCrowd?.(data)
+      return data
+    } catch {
+      return null
+    } finally {
+      crowdBusy -= 1
+    }
+  })
+  crowdQueue = result
+  return result
+}
+
+// Call after a live arena snapshot. Sends at most one read every four seconds.
+export function refreshCrowd() {
+  if (!connected || crowdBusy || Date.now() - crowdSentAt < CROWD_POLL_MS ||
+      Date.now() < Math.max(retryAt, crowdRetryAt)) return
+  void sendCrowd('state', null, state.roundId)
+}
+
+// Resolves to the new crowd state, or null if the action could not be confirmed.
+export function crowdPlay(action, team, round = state?.roundId) {
+  if (action === 'state') {
+    refreshCrowd()
+    return crowdQueue
+  }
+  if (!connected || !CROWD_ACTIONS.has(action) || !TEAMS.has(team) || round !== state.roundId) {
+    return Promise.resolve(null)
+  }
+  const key = `${action}:${team}:${round}`
+  // A repeat of the latest choice shares its request. A changed mind is sent after it.
+  const latest = crowdActions.get(action)
+  if (latest?.key === key) return latest.result
+  const result = sendCrowd(action, team, round).finally(() => {
+    if (crowdActions.get(action)?.result === result) crowdActions.delete(action)
+  })
+  crowdActions.set(action, { key, result })
+  return result
+}
+
+export function start(onState, onStatus, onCrowd) {
   if (started) return request
   started = true
   publishState = onState
   publishStatus = onStatus
+  publishCrowd = onCrowd
 
   const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key } = import.meta.env
   try {

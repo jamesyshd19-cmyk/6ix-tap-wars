@@ -7,7 +7,7 @@ import { AMALGAMATION_FACTS, TEAMS as BOROUGH_COPY } from './copy.js';
 import './game.css';
 import './effects.css';
 import { renderMap, sprite } from './map.js';
-import { start, join, tap } from './live.js';
+import { start, join, tap, refreshCrowd, crowdPlay } from './live.js';
 
 const TEAMS = [
   ['etobicoke', 'Etobicoke', '#ff9254'],
@@ -32,6 +32,8 @@ const JOKES = [
   'Your thumb has now done more cardio than you have today.',
 ];
 const NOTE_MS = 6000;
+// Optional extra: a glob keeps the game building and running without the panel.
+const crowdModule = Object.values(import.meta.glob('./crowd.js', { eager: true }))[0];
 
 const params = new URLSearchParams(location.search);
 const isDemo = params.get('demo') === '1';
@@ -49,6 +51,9 @@ let liveSnapshot;
 let liveStatus = 'Connecting…';
 let joining = null;
 let changingSide = false;
+let tappedRound = null;
+let crowdState = null;
+let updateCrowd = null;
 let mapKey = '';
 let combo = 0;
 let comboTimer;
@@ -71,6 +76,9 @@ const intermission = `
       <p class="mvp-empty" id="mvp-empty">No human taps this battle. Join the next one!</p>
     </div>
   </div>`;
+
+// Under the ranking on phones; in the head-count row on the projector, so it fits at 720p.
+const crowdSlot = isDemo ? '' : '<div class="crowd-slot" id="crowd-slot" hidden><div id="crowd"></div></div>';
 
 const app = document.querySelector('#app');
 app.className = isScreen ? 'arena is-screen' : 'arena';
@@ -100,6 +108,7 @@ app.innerHTML = `
     <div class="census">
       <span class="census-item"><i id="icon-human" aria-hidden="true"></i><b id="humans">–</b> <span id="human-label">humans</span></span>
       <span class="census-item"><i id="icon-bot" aria-hidden="true"></i><b id="bots">–</b> <span id="bot-label">bots</span></span>
+      ${isScreen ? crowdSlot : ''}
       <span class="status" id="status" role="status">Connecting…</span>
     </div>
     <p class="map-credit">Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/" target="_blank" rel="noopener">Open Government Licence – Toronto</a>.</p>
@@ -139,6 +148,7 @@ app.innerHTML = `
   <section class="ranking" aria-label="Live ranking">
     <h2><span id="ranking-label">Live ranking</span> <span id="round"></span></h2>
     <ol id="ranks"><li class="empty">Waiting for scores…</li></ol>
+    ${isScreen ? '' : crowdSlot}
     ${isScreen ? '' : intermission}
   </section>
 
@@ -346,9 +356,14 @@ function renderNote() {
   $('note-text').textContent = text;
 }
 
+// A seated player is committed to their side from the first accepted tap until the break.
+const sideLocked = () =>
+  Boolean(state?.phase === 'battle' && myTeamId() && (state.me.taps > 0 || tappedRound === state.roundId));
+
 function renderControls() {
   if (isScreen) return;
   const mine = myTeamId();
+  if (sideLocked()) changingSide = false;
   document.querySelectorAll('.borough').forEach((button) => {
     const team = state.teams.find((t) => t.id === button.dataset.team);
     if (!team) return;
@@ -371,7 +386,7 @@ function renderControls() {
   const live = state.phase === 'battle';
   $('dock').style.setProperty('--team', colorOf(mine));
   $('my-team').textContent = nameOf(mine);
-  const locked = live && state.me.taps > 0;
+  const locked = sideLocked();
   $('change').disabled = locked;
   $('change').textContent = locked ? 'Switch at the break' : changingSide ? 'Keep my side' : 'Change side';
   $('tap').disabled = !live;
@@ -429,7 +444,8 @@ function onStatus(message) {
 }
 
 async function pick(id) {
-  if (pitching || !state || joining) return;
+  if (pitching || !state || joining || sideLocked()) return;
+  const seat = myTeamId();
   const team = state.teams.find((t) => t.id === id);
   if (!team) return;
   joining = team.owner;
@@ -439,7 +455,9 @@ async function pick(id) {
     const result = await join(team.owner, $('nickname').value.trim());
     changingSide = false;
     if (result?.me?.team && !isScreen) $('tap').focus({preventScroll:true});
-    if (result?.me?.team && result.me.team !== team.owner) toast(`${team.name} is full. You joined ${nameOf(result.me.team)}. ${CRIES[result.me.team]}`);
+    // The server can know about taps this page hasn't seen, and keeps the old side.
+    if (seat && result?.me?.team === seat && seat !== team.owner && result.phase === 'battle' && result.me.taps > 0) toast('You can switch sides at the break.');
+    else if (result?.me?.team && result.me.team !== team.owner) toast(`${team.name} is full. You joined ${nameOf(result.me.team)}. ${CRIES[result.me.team]}`);
     else if (result?.me?.team) toast(CRIES[result.me.team]);
     else if (result && !result.me.team) {
       $('join-error').textContent = 'You’re on the waitlist. Watch the battle and keep this page open for the next seat.';
@@ -468,6 +486,10 @@ function punch(event) {
   if (!state || state.phase !== 'battle' || !myTeamId()) return;
   if (pitching || !tap()) return;
   tapSound();
+  if (tappedRound !== state.roundId) {
+    tappedRound = state.roundId;
+    renderControls();
+  }
   combo += 1;
   clearTimeout(comboTimer);
   comboTimer = setTimeout(resetCombo, 900);
@@ -527,6 +549,31 @@ if (!isScreen) {
   });
 }
 
+// Crowd errors stay inside this function so they can't stop the game.
+function renderCrowd() {
+  const slot = $('crowd-slot');
+  if (!slot) return;
+  const current = crowdState && crowdState.roundId === liveSnapshot?.roundId ? crowdState : null;
+  // Stays hidden until the backend has answered once, and for the whole pitch.
+  slot.hidden = pitching || !updateCrowd || !crowdState;
+  if (pitching || !updateCrowd || !liveSnapshot) return;
+  try {
+    updateCrowd(liveSnapshot, current);
+  } catch (error) {
+    console.warn('Crowd panel failed', error);
+    updateCrowd = null;
+    slot.hidden = true;
+  }
+}
+
+if (!isDemo && crowdModule) {
+  try {
+    updateCrowd = crowdModule.bindCrowd({ root: $('crowd'), isScreen, play: crowdPlay });
+  } catch (error) {
+    console.warn('Crowd panel failed', error);
+  }
+}
+
 setInterval(() => {
   renderCountdown();
   renderNote();
@@ -539,6 +586,7 @@ bindPitch({
     mapKey = '';
     capturedUntil.clear();
     app.classList.toggle('is-pitch', active);
+    renderCrowd();
     $('ranking-label').textContent = active ? 'Pitch ranking' : 'Live ranking';
     if (!active) {
       if (liveSnapshot) onState(liveSnapshot);
@@ -563,10 +611,16 @@ bindPitch({
 });
 if (!isDemo) start(snapshot => {
   liveSnapshot = snapshot;
-  if (!pitching) onState(snapshot);
+  if (pitching) return;
+  onState(snapshot);
+  renderCrowd();
+  if (updateCrowd) refreshCrowd();
 }, status => {
   liveStatus = status;
   if (!pitching) onStatus(status);
+}, next => {
+  crowdState = next;
+  renderCrowd();
 });
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
