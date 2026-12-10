@@ -108,7 +108,7 @@ app.innerHTML = `
   <section class="play" aria-label="Your controls">
     <form class="picker" id="picker">
       <h2>Pick your borough</h2>
-      <p class="join-instructions">Tap for your side. First place takes last place’s land.</p>
+      <p class="join-instructions">First place takes last place’s land.</p>
       <label class="nick">
         <span>Nickname <em>(optional)</em></span>
         <input id="nickname" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="Anonymous raccoon">
