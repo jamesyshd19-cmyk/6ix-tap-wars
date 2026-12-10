@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
+import { precomputeMap } from './scripts/precompute-map.js'
 
 // Precache only build outputs. Supabase requests always go directly to the server.
 export default defineConfig({
-  plugins: [{
+  plugins: [precomputeMap(), {
     name: 'offline-pitch',
     generateBundle(_, bundle) {
       const urls = ['/index.html', '/crown.svg', ...Object.keys(bundle)

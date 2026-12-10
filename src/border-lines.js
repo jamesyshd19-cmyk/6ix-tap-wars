@@ -319,6 +319,8 @@ export const isLand = v => v !== WATER;
 export const isWater = v => v === WATER;
 
 // Paths for the live map, keyed by GEO id, plus the shared lines between them.
+// Production builds inline this result (scripts/precompute-map.js), so the app can
+// import only boroughLines from this file.
 let lines;
 export function boroughLines() {
   if (lines) return lines;
