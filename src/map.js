@@ -1,7 +1,4 @@
 import { GEO, project } from './geography.js';
-import { cityTerrain } from './city-terrain.js';
-import { cityBuildings } from './city-buildings.js';
-import { downtownFootprints } from './downtown-footprints.js';
 import { TEAMS } from './copy.js';
 
 const names = new Map(TEAMS.map(team => [team.id,team.name]));
@@ -10,8 +7,21 @@ const colors = new Map(Object.entries({
   toronto:'#39dcc5', 'east-york':'#ef719d', scarborough:'#64abff',
 }));
 const codes = {etobicoke:'ET',york:'YK','north-york':'NY',toronto:'TO','east-york':'EY',scarborough:'SC'};
-const terrain = cityTerrain(project);
-const buildings = downtownFootprints(project) + cityBuildings(project);
+const layers = {
+  terrain: [
+    new URL('./art/terrain-overview.png', import.meta.url).href,
+    new URL('./art/terrain-detail.png', import.meta.url).href,
+  ],
+  buildings: [
+    new URL('./art/buildings-overview.png', import.meta.url).href,
+    new URL('./art/buildings-detail.png', import.meta.url).href,
+  ],
+};
+const pixelLayer = ([overview,detail]) =>
+  `<image class="pixel-layer pixel-overview" width="640" height="360" href="${overview}"/>
+   <image class="pixel-layer pixel-detail" width="640" height="360" href="${detail}"/>`;
+const terrain = pixelLayer(layers.terrain);
+const buildings = pixelLayer(layers.buildings);
 
 const iconPaths = {
   crown: '<path fill="#ffca57" d="M1 4h2v2h2v2h2V4h2v4h2V6h2V4h2v8H1zm1 9h12v2H2z"/><path fill="#fff0a6" d="M1 4h2v2H1zm6-2h2v2H7zm6 2h2v2h-2z"/>',
