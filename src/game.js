@@ -542,6 +542,14 @@ bindPitch({
         $('headline').textContent = 'Connecting to the live arena…';
         $('map').innerHTML = renderMap([]);
         $('ranks').replaceChildren();
+        $('leaders').replaceChildren();
+        $('mvp').hidden = true;
+        $('break-note').hidden = true;
+        $('round').textContent = '';
+        $('phase-label').textContent = 'Connecting';
+        $('subline').textContent = 'The pitch is available offline. Press P to play it again.';
+        $('bots').textContent = '–';
+        $('humans').textContent = '–';
         $('countdown').textContent = '–:––';
       }
       onStatus(liveStatus);
