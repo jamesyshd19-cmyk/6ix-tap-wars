@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { AMALGAMATION_FACTS, TEAMS as BOROUGH_COPY } from './copy.js';
 import './game.css';
 import './effects.css';
 import { renderMap, sprite } from './map.js';
@@ -67,6 +68,7 @@ app.innerHTML = `
   <section class="play" aria-label="Your controls">
     <form class="picker" id="picker">
       <h2>Pick your borough</h2>
+      <p class="join-instructions">Choose a colour, then tap for your side. Highest score takes the lowest borough’s land.</p>
       <div class="boroughs">
         ${TEAMS.map((t) => `
           <button type="button" class="borough" data-team="${t.id}" style="--team:${t.color}" aria-pressed="false" disabled>
@@ -110,10 +112,12 @@ app.innerHTML = `
       ${isScreen ? '' : '<div class="invite-actions"><button type="button" class="link" id="share">Share link</button><a class="link" href="?screen=1">Projector view</a></div>'}
     </div>
   </aside>
+  <footer class="history" id="history"></footer>
 `;
 
 const $ = (id) => document.getElementById(id);
 
+$('map').innerHTML = renderMap([]);
 $('icon-human').innerHTML = sprite('human');
 $('icon-bot').innerHTML = sprite('bot');
 
@@ -161,11 +165,11 @@ function renderBanner() {
   let sub;
 
   if (phase === 'crown') {
-    title = `${nameOf(winner)} rules the Megacity!`;
+    title = `${nameOf(winner)} is the 6ix!`;
     sub = 'All six boroughs, one crown. A new game starts soon.';
   } else if (phase === 'break') {
-    title = winner && loser ? `${nameOf(winner)} takes over ${nameOf(loser)}!` : 'Battle over';
-    sub = loser ? `${nameOf(loser)} players now fight for ${nameOf(winner)}.` : 'Catch your breath.';
+    title = winner && loser ? `${nameOf(loser)} has fallen!` : 'Battle over';
+    sub = loser ? `${nameOf(winner)} takes the land. Pick a surviving borough during the break.` : 'Catch your breath.';
   } else {
     const [first, second] = alive;
     if (!first || !first.score) {
@@ -190,12 +194,12 @@ function renderBanner() {
   }
 }
 
-function renderMapArea() {
+function renderMapArea(prev) {
   const { teams, winner, loser, phase } = state;
   const key = JSON.stringify([teams.map((t) => [t.id, t.owner]), winner, loser, phase]);
   if (key === mapKey) return;
   mapKey = key;
-  $('map').innerHTML = renderMap(teams, { winner, loser, phase });
+  $('map').innerHTML = renderMap(teams, { winner, loser, phase, previousOwners: Object.fromEntries((prev?.teams ?? []).map(t => [t.id,t.owner])) });
   const now = Date.now();
   for (const [id, until] of capturedUntil) {
     if (until <= now) capturedUntil.delete(id);
@@ -314,9 +318,10 @@ function onState(next) {
   $('humans').textContent = num(sum('humans'));
   $('bots').textContent = num(sum('bots'));
 
+  $('history').textContent = AMALGAMATION_FACTS[(next.round - 1) % AMALGAMATION_FACTS.length];
   renderCountdown();
   renderBanner();
-  renderMapArea();
+  renderMapArea(prev);
   renderRanking();
   renderControls();
 }
@@ -335,7 +340,11 @@ async function pick(id) {
   try {
     const result = await join(team.owner, $('nickname').value.trim());
     changingSide = false;
-    if (result?.teams) onState(result);
+    if (result?.me?.team && result.me.team !== team.owner) toast(`${team.name} is full. You joined ${nameOf(result.me.team)}.`);
+    else if (result && !result.me.team) {
+      $('join-error').textContent = 'You’re spectating. Every seat is taken. Try again at the break.';
+      $('join-error').hidden = false;
+    }
   } catch (error) {
     $('join-error').textContent = /full|capacity/i.test(error?.message)
       ? 'That room is full right now. Try another borough, or wait for a seat to open.'
@@ -352,12 +361,12 @@ function resetCombo() {
   clearTimeout(comboTimer);
   if (isScreen) return;
   $('meter').style.transform = 'scaleX(0)';
-  $('rally').textContent = 'Tap fast to start a rally';
+  $('rally').textContent = BOROUGH_COPY.find(t => t.id === myTeamId())?.rally ?? 'Tap fast to start a rally';
 }
 
 function punch(event) {
   if (!state || state.phase !== 'battle' || !myTeamId()) return;
-  tap();
+  if (!tap()) return;
   combo += 1;
   clearTimeout(comboTimer);
   comboTimer = setTimeout(resetCombo, 900);

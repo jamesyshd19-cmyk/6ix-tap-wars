@@ -222,3 +222,7 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
   .arena *, .arena *::before, .arena *::after { animation: none !important; transition: none !important; }
   .pop { display: none; }
 }
+
+.join-instructions, .history { color: var(--muted); font-size: .82rem; line-height: 1.45; }
+.history { grid-column: 1 / -1; padding-block: 4px; }
+.is-screen .history { display: none; }
