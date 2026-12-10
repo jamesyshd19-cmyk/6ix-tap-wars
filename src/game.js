@@ -5,7 +5,6 @@ import {bindFrontPage} from './front-page.js';
 import {setupSound,tapSound,countdownSound} from './arcade-sound.js';
 import {bindPitch} from './pitch-controls.js';
 import {bindMapCamera} from './map-camera.js';
-import QRCode from 'qrcode';
 import { AMALGAMATION_FACTS, TEAMS as BOROUGH_COPY } from './copy.js';
 import './game.css';
 import './effects.css';
@@ -184,7 +183,8 @@ bindFullscreen($('fullscreen-toggle'));
 $('icon-human').innerHTML = sprite('human');
 $('icon-bot').innerHTML = sprite('bot');
 
-QRCode.toDataURL(joinUrl, { margin: 2, width: 480, color: { dark: '#10121d', light: '#faf6dc' } })
+import('qrcode')
+  .then(({ default: QRCode }) => QRCode.toDataURL(joinUrl, { margin: 2, width: 480, color: { dark: '#10121d', light: '#faf6dc' } }))
   .then((src) => {
     $('qr').src = src;
     $('qr').hidden = false;
@@ -347,7 +347,11 @@ function renderRanking() {
     name.innerHTML = `${esc(t.name)}${!out && t.id === mine ? ' <em>you</em>' : ''}${danger ? ' <em class="danger">IN DANGER</em>' : ''}`;
     // A borough that just fell still carries its final score until the next battle.
     score.textContent = !out ? num(t.score) : t.score ? `Final ${num(t.score)}` : 'Out';
-    detail.innerHTML = out ? `Merged into ${esc(nameOf(t.owner))}` : crew('human', t.humans) + crew('bot', t.bots);
+    const crewKey = out ? t.owner : `${t.humans}/${t.bots}`;
+    if (detail.dataset.crew !== crewKey) {
+      detail.innerHTML = out ? `Merged into ${esc(nameOf(t.owner))}` : crew('human', t.humans) + crew('bot', t.bots);
+      detail.dataset.crew = crewKey;
+    }
     // Move a row only when its position changes, so animations are not restarted.
     if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
   });
