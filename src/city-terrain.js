@@ -41,6 +41,82 @@ const routes = [
   [[-79.375,43.643],[-79.387,43.666],[-79.399,43.697],[-79.403,43.708],[-79.416,43.739],[-79.427,43.76],[-79.441,43.792],[-79.454,43.819],[-79.48,43.875]],
 ];
 
+// Context suburbs outside the city: smaller and softer than Toronto's buildings.
+// Each drawing sits on a ground line at y=0 and shows its front, east side and roof.
+const poly = (d, fill) => `<path d="${d}" fill="${fill}"/>`;
+const flat = (w, h, d, [front, side, roof], detail = '') =>
+  poly(`M${w} 0l${d}${-d}v${-h}l${-d} ${d}Z`, side) + poly(`M0 0h${w}v${-h}H0Z`, front)
+  + poly(`M0 ${-h}l${d}${-d}h${w}l${-d} ${d}Z`, roof) + detail;
+const panes = (w, h, gap, floor, fill = '#5d7e8c') => {
+  let d = '';
+  for (let y = 2; y < h-1; y += floor) for (let x = 1.2; x < w-1; x += gap) d += `M${x} ${-y}h1.2v-1.4h-1.2Z`;
+  return `<path d="${d}" fill="${fill}" stroke="none"/>`;
+};
+const house = (wall, shade, roof, lit) => poly('M7 0l3-3v-4l-3 3Z', shade) + poly('M0 0h7v-4L3.5-7.5 0-4Z', wall)
+  + poly('M3.5-7.5l3-3L10-7 7-4Z', roof) + poly('M-.6-3.8L3.5-8l3-3 .6.6-3 3L0-3.5Z', lit)
+  + '<path d="M1.2-1.2h1.5V-3H1.2ZM4.4 0h1.4v-2.8H4.4Z" fill="#6d5147" stroke="none"/>';
+const suburbArt = {
+  red: house('#e6cfa4','#b99f7c','#a95448','#cc7560'),
+  blue: house('#d9b08c','#aa8468','#596781','#7886a0'),
+  green: house('#eee0bd','#bfad8c','#4f7766','#6e9a82'),
+  town: [0,6,12].map((x,i) => `<g transform="translate(${x} 0)">${flat(6,6,2.5,[['#c9806a','#e2c491','#b9695a'][i],'#8f6254','#756d78'],
+    '<path d="M1-4h1.5v1.5H1Zm2.5 0H5v1.5H3.5ZM2.3 0h1.5v-2H2.3Z" fill="#f4e3b8" stroke="none"/>')}</g>`).join(''),
+  apartment: flat(13,13,4,['#dcc6a2','#ab9579','#eee2c5'],panes(13,13,2.8,3.2)),
+  brick: flat(11,10,4,['#bd7660','#8d554a','#e3cba6'],panes(11,10,2.8,3,'#f2dfae')),
+  tower: flat(8,24,4,['#a9c8ca','#74999f','#e9ead8'],panes(8,24,2.2,3,'#527787')),
+  condo: flat(8,19,4,['#e5d6b8','#b2a087','#f4ead1'],panes(8,19,2.2,3)),
+  // The curved Absolute World towers beside Mississauga City Centre.
+  twist: [[0,28],[10,23]].map(([x,h]) => {
+    let floors = '';
+    for (let y = 2.5; y < h; y += 2.5) floors += `M${(x+Math.sin(y/h*5)*1.7-.4).toFixed(1)} ${-y}q4 1.6 8 0`;
+    return poly(`M${x} 0C${x-3} ${-h*.35} ${x+4} ${-h*.65} ${x+1} ${-h}q3-2.5 6 0C${x+10} ${-h*.65} ${x+3} ${-h*.35} ${x+7} 0Z`,'#f0e9d6')
+      + `<path d="${floors}" fill="none" stroke="#648a98" stroke-width=".8"/>`;
+  }).join(''),
+  plaza: poly('M-2 5l4-4h24l-4 4Z','#b9b39c') + '<path d="M3 4l2-2m3 2 2-2m3 2 2-2m3 2 2-2" stroke="#f3ecd2" stroke-width=".7"/>'
+    + flat(20,6,4,['#e8d3a7','#b29c79','#a8a39a'],'<path d="M1-1h4v-2.5H1Zm5 0h4v-2.5H6Zm5 0h4v-2.5h-4Zm5 0h3v-2.5h-3Z" fill="#52717b" stroke="none"/><path d="M0-4.2h20v-1.3H0Z" fill="#bd6253" stroke="none"/>'),
+  depot: flat(18,6,6,['#d5d2c2','#9d9e98','#e9e7da'],'<path d="M2 0h3v-3H2Zm5 0h3v-3H7Zm5 0h3v-3h-3Z" fill="#6f7c80" stroke="none"/><path d="M7-8h4l2-2H9Z" fill="#aeb3ae" stroke="none"/>'),
+  terminal: flat(25,5,4,['#cbdcda','#8ea7a9','#f1f0e4'],panes(25,5,2.6,4,'#4f7584')) + flat(5,13,2,['#e3ddcb','#aaa593','#58727c']),
+};
+
+// [anchor lon, anchor lat, [art, east px, south px]…]
+const suburbs = [
+  // Mississauga: City Centre
+  [-79.642,43.60, [['twist',-48,5],['tower',-65,13],['condo',29,3],['tower',42,10],
+    ['plaza',-35,28],['condo',3,32],['brick',18,34],['red',46,30]]],
+  // Mississauga: Cooksville, Dixie and the airport employment lands
+  [-79.65,43.64, [['town',-48,5],['blue',-24,0],['red',-12,6],['apartment',12,-2],['green',31,3]]],
+  [-79.636,43.681, [['terminal',-13,-3],['depot',-41,19],['depot',8,22]]],
+  // Brampton's eastern edge and Malton
+  [-79.684,43.722, [['red',-24,0],['blue',-11,4],['green',3,0],['plaza',-17,18]]],
+  // Vaughan: Woodbridge, Vaughan Metropolitan Centre, Concord, Maple and Thornhill
+  [-79.597,43.793, [['green',-24,-2],['red',-12,2],['blue',-18,13],['town',-5,15]]],
+  [-79.527,43.798, [['condo',-14,5],['tower',-2,10],['condo',11,4],['plaza',-35,19]]],
+  [-79.48,43.808, [['depot',-3,3],['depot',18,-5]]],
+  [-79.523,43.859, [['red',-43,1],['green',-30,-3],['blue',-17,2],['town',9,0]]],
+  [-79.425,43.823, [['brick',-5,-3],['green',11,4],['blue',23,-1],['red',17,14]]],
+  // Richmond Hill, along Yonge
+  [-79.435,43.868, [['apartment',-10,3],['red',8,0]]],
+  // Markham: downtown, Unionville and Milliken
+  [-79.337,43.856, [['apartment',-17,2],['condo',0,7],['tower',12,10],['red',-31,-7]]],
+  [-79.306,43.839, [['town',-2,2],['plaza',22,1],['blue',49,-5]]],
+  [-79.255,43.874, [['green',-7,4],['red',5,0],['town',18,4]]],
+  // Pickering town centre and Ajax
+  [-79.087,43.837, [['condo',-24,21],['apartment',-10,25],['plaza',9,23],['green',-34,-12]]],
+  [-79.027,43.853, [['blue',-3,-1],['red',10,3],['town',4,17]]],
+];
+
+// Arterials and local crescents that tie the clusters together.
+const sideRoads = [
+  // Steeles, Highway 7, Highway 403, Hurontario and Major Mackenzie
+  [[-79.70,43.728],[-79.62,43.749],[-79.52,43.772],[-79.42,43.798],[-79.32,43.821],[-79.22,43.843],[-79.15,43.858]],
+  [[-79.75,43.748],[-79.60,43.774],[-79.53,43.786],[-79.43,43.842],[-79.33,43.848],[-79.23,43.873],[-79.12,43.878]],
+  [[-79.75,43.558],[-79.68,43.585],[-79.642,43.607],[-79.60,43.645],[-79.578,43.665]],
+  [[-79.72,43.668],[-79.66,43.622],[-79.625,43.59],[-79.59,43.558]],
+  [[-79.66,43.842],[-79.52,43.852],[-79.43,43.875],[-79.33,43.882]],
+  // Lakeshore through Pickering and Ajax
+  [[-79.125,43.808],[-79.085,43.826],[-79.03,43.842],[-78.96,43.857]],
+];
+
 const defs = `
   <linearGradient id="ct-lake" x2=".3" y2="1"><stop stop-color="#bde9d1"/><stop offset=".52" stop-color="#8fd6ce"/><stop offset="1" stop-color="#67b9c4"/></linearGradient>
   <linearGradient id="ct-turf" x2=".65" y2="1"><stop stop-color="#a9c87f"/><stop offset=".54" stop-color="#c6d991"/><stop offset="1" stop-color="#e2dba1"/></linearGradient>
@@ -50,7 +126,7 @@ const defs = `
   <g id="ct-oak"><ellipse cx="2" cy="-.5" rx="5.8" ry="1.9" fill="#547951" opacity=".33"/><path d="M-1.4 0v-5l-2-2 1-1 2 2 2-3 1 1-1.7 3.8V0Z" fill="#785f45"/><path d="M-5-5q-3-2-1-5-.6-3 2.3-4 .8-3.4 4-3 3.1-1 4.4 2.3 3.4.7 3 4.3 2 2.8-.4 5-2.6 2.5-5.1 1.3-4.3 2.1-7.2-.9Z" fill="#487b55"/><path d="M-5-6.5q-2.6-2-1-4.2-.2-2.8 2.8-3.2 1.1-3.1 4.3-2.4 3.2.4 3.1 3.3 3.1 1.4 1.6 4.3-2.5 1.7-4 .5-2.7 3.5-6.8 1.7Z" fill="#83ae64"/><path d="M-4.7-11q0-2.5 2.8-2.3.9-2.4 3.4-1.8M-3-8.5l2-.7" stroke="#bdd586" stroke-width="1.2" fill="none" stroke-linecap="round"/></g>
   <g id="ct-fir"><ellipse cx="2" cy="-.4" rx="5" ry="1.6" fill="#547951" opacity=".33"/><path d="M-1.1 0v-5h2.2v5z" fill="#806746"/><path d="m0-18 4.2 7.6-1.5-.3 3.2 5-1.8-.1 2 2.7q-5.4 3-12 0l2.8-4-1.9.3 3.4-5-1.6.4Z" fill="#477c60"/><path d="m-.3-16.3 1 4.8-2.5 1.3 1.7-.3-.1 2.1-3.8 1.5 2.6-.3-.9 2-3 .8 2-3.2-1.4.2 3.1-4.8-1.1.2Z" fill="#8bbc79"/></g>`;
 
-export function cityTerrain(project) {
+export function cityTerrain(project, {overview = false} = {}) {
   const xy = ([lon, lat]) => {
     const p = project(lon, lat);
     return [Number((p.x ?? p[0]).toFixed(2)), Number((p.y ?? p[1]).toFixed(2))];
@@ -89,7 +165,7 @@ export function cityTerrain(project) {
   for (const [lon,lat,radius,count] of groves) {
     const [cx,cy] = xy([lon,lat]);
     copses.push(`<ellipse cx="${cx}" cy="${cy}" rx="${radius}" ry="${radius*.54}" fill="#94b778" opacity=".65"/>`);
-    for (let i=0; i<count; i++) {
+    for (let i=0; i<(overview ? Math.min(3,count) : count); i++) {
       const angle = random()*Math.PI*2, distance = Math.sqrt(random())*radius;
       const x = cx+Math.cos(angle)*distance, y = cy+Math.sin(angle)*distance*.55;
       const kind = random() < .33 ? 'fir' : 'oak';
@@ -97,6 +173,25 @@ export function cityTerrain(project) {
       trees.push({y, tag:`<use href="#ct-${kind}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale})"/>`});
     }
   }
+  const lanes = [], structures = [];
+  for (const [lon,lat,items] of suburbs) {
+    const [cx,cy] = xy([lon,lat]);
+    for (const [kind,dx,dy] of (overview ? items.slice(0,1) : items)) {
+      const x = Math.round(cx+dx), y = Math.round(cy+dy);
+      // A paved lot and short driveway street under every building.
+      const width = {plaza:22,depot:20,terminal:28,town:19,twist:18,apartment:14,tower:10,condo:10,brick:12}[kind] ?? 9;
+      lanes.push(`M${x-4} ${y+2}q${width/2+4} 2.5 ${width+9} -1.5`);
+      structures.push({y, tag:`<use href="#ct-s-${kind}" x="${x}" y="${y}"/>`});
+      // Backyard and boulevard trees keep the suburbs leafy.
+      if (random() < .55) {
+        const tx = x+width+4+random()*3, ty = y-1+random()*4;
+        structures.push({y:ty, tag:`<use href="#ct-${random() < .25 ? 'fir' : 'oak'}" transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(.38)"/>`});
+      }
+    }
+  }
+  // Pearson's crossing runways.
+  const [ax,ay] = xy([-79.636,43.681]);
+  const runways = `<g transform="translate(${ax} ${ay})"><ellipse cy="5" rx="45" ry="25" fill="#c3cd9c"/><path d="M-39 15L24-22M-37-9L35 12M-8 20L40-9" stroke="#8f958b" stroke-width="3.6"/><path d="M-39 15L24-22M-37-9L35 12M-8 20L40-9" stroke="#f1efd9" stroke-width=".6" stroke-dasharray="3 3"/></g>`;
   const neighbors = [['Mississauga',-79.642,43.60],['Vaughan',-79.53,43.838],
     ['Markham',-79.293,43.874],['Pickering',-79.076,43.839]];
   const labels = neighbors.map(([name,lon,lat]) => {
@@ -105,13 +200,14 @@ export function cityTerrain(project) {
     return `<text x="${Math.min(640-margin,Math.max(margin,x))}" y="${Math.min(350,Math.max(13,y))}">${name}</text>`;
   }).join('');
   return `<g class="city-terrain" aria-hidden="true" pointer-events="none">
-    <defs>${defs}<clipPath id="ct-frame"><rect width="640" height="360"/></clipPath><path id="ct-land" d="${land}"/><clipPath id="ct-landclip"><use href="#ct-land"/></clipPath><path id="ct-rivers" d="${channels}"/><path id="ct-roads" d="${roads}"/></defs>
+    <defs>${defs}<clipPath id="ct-frame"><rect width="640" height="360"/></clipPath><path id="ct-land" d="${land}"/><clipPath id="ct-landclip"><use href="#ct-land"/></clipPath><path id="ct-rivers" d="${channels}"/><path id="ct-roads" d="${roads}"/>${Object.entries(suburbArt).map(([id,art]) => `<g id="ct-s-${id}" stroke="#5d5348" stroke-width=".45" stroke-linejoin="round">${art}</g>`).join('')}</defs>
     <g clip-path="url(#ct-frame)"><rect width="640" height="360" fill="url(#ct-lake)"/><rect width="640" height="360" fill="url(#ct-wave)"/>
     <path d="${shore}" fill="none" stroke="#ccebd1" stroke-width="9"/><use href="#ct-land" fill="url(#ct-turf)" stroke="#e7d19b" stroke-width="3"/>
     ${islands.map(coords => `<path d="${line(coords)}Z" fill="#a6c581" stroke="#efd9a4" stroke-width="1.4" stroke-linejoin="round"/>`).join('')}
-    <g clip-path="url(#ct-landclip)"><rect width="640" height="360" fill="url(#ct-meadow)"/><path d="${urban}" fill="url(#ct-block)" opacity=".54"/>
+    <g clip-path="url(#ct-landclip)"><rect width="640" height="360" fill="url(#ct-meadow)"/><path d="${urban}" fill="url(#ct-block)" opacity="${overview ? .18 : .54}"/>
     <g fill="none" stroke-linejoin="round" stroke-linecap="round"><use href="#ct-rivers" stroke="#94b978" stroke-width="9"/><use href="#ct-rivers" stroke="#719f77" stroke-width="4.4"/><use href="#ct-rivers" stroke="#90cccc" stroke-width="2.8"/><use href="#ct-rivers" stroke="#c2e3d0" stroke-width=".75"/></g>
-    ${copses.join('')}${trees.sort((a,b)=>a.y-b.y).map(tree=>tree.tag).join('')}
-    <g fill="none" stroke-linecap="round" stroke-linejoin="round"><use href="#ct-roads" stroke="#a39172" stroke-width="2.7"/><use href="#ct-roads" stroke="#f6e4b1" stroke-width="1.7"/></g></g>
+    ${overview ? '' : runways}${copses.join('')}${trees.sort((a,b)=>a.y-b.y).map(tree=>tree.tag).join('')}
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${overview ? '' : sideRoads.map(smooth).join('')}" stroke="#b3a584" stroke-width="2"/><path d="${overview ? '' : sideRoads.map(smooth).join('')}" stroke="#eee3bb" stroke-width="1.1"/><path d="${lanes.join('')}" stroke="#d3c59d" stroke-width="3.2"/><use href="#ct-roads" stroke="#a39172" stroke-width="2.7"/><use href="#ct-roads" stroke="#f6e4b1" stroke-width="1.7"/></g>
+    <g opacity=".94">${structures.sort((a,b)=>a.y-b.y).map(item=>item.tag).join('')}</g></g>
     <g text-anchor="middle" font-family="system-ui,sans-serif" font-size="8.2" font-weight="650" letter-spacing=".45" fill="#546748" stroke="#e3e9ba" stroke-width="2.5" paint-order="stroke">${labels}</g></g></g>`;
 }

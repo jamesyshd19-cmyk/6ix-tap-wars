@@ -36,21 +36,21 @@ export function renderMap(teams = [], {winner,loser,phase,previousOwners} = {}) 
     const paint = colors.get(owner);
     const changed = phase !== 'battle' && colors.has(loser) && owner === winner &&
       (id === loser || previousOwners?.[id] === loser);
-    const text = name.toUpperCase() + (held ? ' · ' + codes[owner] : '');
-    const width = Math.round(text.length*5.15 + 11);
+    const text = name.toUpperCase();
+    const width = Math.round(text.length*6.15 + 11);
     summary.push(name + ' held by ' + names.get(owner));
-    labels.push(`<g transform="translate(${cx} ${cy})" pointer-events="none">
+    labels.push(`<g transform="translate(${id === 'etobicoke' ? cx-14 : cx} ${id === 'york' ? cy-5 : cy})" pointer-events="none">
       <rect x="${-width/2}" y="-6" width="${width}" height="12" rx="1" fill="#263b39" fill-opacity=".93"/>
       <rect x="${-width/2}" y="-6" width="3" height="12" fill="${paint}"/>
-      <text x="2" y="3" text-anchor="middle" font-family="monospace" font-size="8.4" font-weight="bold" fill="#fff7dd">${text}</text></g>`);
+      <text x="2" y="3" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#fff7dd">${text}</text>${held ? `<g transform="translate(0 6)"><rect x="-7" width="14" height="8" fill="${paint}"/><text y="7" text-anchor="middle" font-family="monospace" font-size="7" font-weight="bold" fill="#182c30">${codes[owner]}</text></g>` : ''}</g>`);
     const wipe = changed ? `<path class="capture-wipe" d="${path}" fill-rule="evenodd" fill="${colors.get(loser)}" opacity=".72"/>` : '';
     return `<path id="land-${id}" d="${path}" data-borough="${id}" class="${held ? 'captured' : ''}" fill-rule="evenodd"
       fill="${paint}" fill-opacity="${held ? '.32' : '.16'}" stroke="#37473d" stroke-width="1.6" stroke-linejoin="round">
       <title>${name} · ${names.get(owner)}</title></path>
       <path d="${path}" pointer-events="none" fill="none" stroke="${paint}" stroke-width=".85"/>${wipe}`;
   }).join('');
-  const lake = project(-79.23,43.62);
+  const lake = project(-79.34,43.598);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="100%" role="img" aria-label="Toronto territory map. ${summary.join('. ')}." shape-rendering="crispEdges">
     ${terrain}${land}<g pointer-events="none">${buildings}${labels.join('')}
-    <text x="${lake[0]}" y="${lake[1]}" fill="#446a68" font-family="monospace" font-size="9" font-weight="bold" letter-spacing="2">LAKE ONTARIO</text></g></svg>`;
+    <text x="${lake[0]}" y="${lake[1]}" text-anchor="middle" fill="#446a68" font-family="monospace" font-size="9" font-weight="bold" letter-spacing="2">LAKE ONTARIO</text></g></svg>`;
 }
