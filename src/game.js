@@ -255,7 +255,18 @@ function renderMapArea(prev) {
   const key = JSON.stringify([teams.map((t) => [t.id, t.owner]), winner, loser, phase]);
   if (key === mapKey) return;
   mapKey = key;
-  $('map').innerHTML = renderMap(teams, { winner, loser, phase, previousOwners: Object.fromEntries((prev?.teams ?? []).map(t => [t.id,t.owner])) });
+  const previousOwners = Object.fromEntries((prev?.teams ?? []).map(t => [t.id, t.owner]));
+  const animateDefeat = !document.hidden && prev?.roundId === state.roundId &&
+    prev.phase === 'battle' && phase !== 'battle' && previousOwners[loser] === loser &&
+    teams.some(team => team.id === loser && team.owner === winner);
+  $('map').innerHTML = renderMap(teams, { winner, loser, phase, previousOwners, animateDefeat });
+  if (animateDefeat && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    app.animate?.([
+      { transform: 'translate(0)' }, { transform: 'translate(-3px, 1px)' },
+      { transform: 'translate(3px, -2px)' }, { transform: 'translate(-2px, 1px)' },
+      { transform: 'translate(1px, 0)' }, { transform: 'translate(0)' },
+    ], { id: 'borough-defeat', duration: 280, easing: 'ease-out' });
+  }
   const now = Date.now();
   for (const [id, until] of capturedUntil) {
     if (until <= now) capturedUntil.delete(id);
