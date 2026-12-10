@@ -58,6 +58,7 @@ export function bindMapCamera() {
     }
 
     wrap.classList.toggle('is-zoomed', zoom > 1);
+    wrap.classList.toggle('map-detail', zoom >= 2);
     // aria-disabled, unlike disabled, keeps keyboard focus on the button.
     for (const button of controls.children) {
       const off = button.dataset.camera === 'in' ? zoom >= MAX_ZOOM : zoom <= 1;

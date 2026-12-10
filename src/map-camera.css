@@ -42,3 +42,10 @@
 .is-screen .map-camera { right: 1vw; bottom: 1vw; }
 .is-screen .map-camera button { width: clamp(40px, 3.4vw, 72px); height: clamp(40px, 3.4vw, 72px); }
 .is-screen .map-camera svg { width: 50%; height: 50%; }
+
+#map .pixel-layer {
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+#map .pixel-detail, .map-detail #map .pixel-overview { display: none; }
+.map-detail #map .pixel-detail { display: inline; }
