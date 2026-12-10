@@ -1,89 +1,70 @@
 import { TEAMS } from './copy.js';
 
-const BATTLE_MS = 14_000;
-const BREAK_MS = 5_000;
+const BATTLE_MS = 30_000;
 const SCORE_INTERVAL_MS = 1_000;
 const BOTS_PER_TEAM = 5;
+let nextBattleId = 0;
 
-// This arena runs entirely in memory and emits the same state shape as the live arena.
+// The pitch arena has its own scores and never reads or writes the live room.
 export function startPitch(onState, onStatus) {
-  const teams = TEAMS.map(({ id, name }) => ({ id, name, owner: id }));
-  let round = 1;
-  let roundId = 0;
-  let phase;
-  let endsAt;
-  let nextScoreAt;
-  let winner;
-  let loser;
+  const roundId = `pitch-${++nextBattleId}`;
+  const teams = TEAMS.map(({ id, name }) => ({ id, name, owner: id, score: 0 }));
+  const firstRally = Math.floor(Math.random() * teams.length);
+  const startedAt = Date.now();
+  const deadline = startedAt + BATTLE_MS;
+  const endsAt = new Date(deadline).toISOString();
+  let nextScoreAt = startedAt + SCORE_INTERVAL_MS;
+  let timer;
 
-  function startBattle(now) {
-    roundId += 1;
-    phase = 'battle';
-    endsAt = now + BATTLE_MS;
-    nextScoreAt = now + SCORE_INTERVAL_MS;
-    winner = null;
-    loser = null;
-    for (const team of teams) {
-      team.score = 0;
-      team.tieBreak = Math.random();
-    }
-  }
-
-  function emit() {
+  function emit(winner = null, loser = null) {
     onState({
-      roundId: `demo-${roundId}`,
-      round,
-      phase,
-      endsAt: new Date(endsAt).toISOString(),
-      teams: teams.map(({ id, name, owner, score }) => ({
-        id, name, owner, score, humans: 0, bots: id === owner ? BOTS_PER_TEAM : 0,
-      })),
+      pitch: true,
+      roundId,
+      round: 1,
+      phase: winner ? 'crown' : 'battle',
+      endsAt,
+      teams: teams.map((team) => ({ ...team, humans: 0, bots: BOTS_PER_TEAM })),
       me: { team: null, name: '', taps: 0 },
-      winner,
-      loser,
+      winner: winner?.id ?? null,
+      loser: loser?.id ?? null,
       leaders: [],
     });
   }
 
-  function tick() {
-    const now = Date.now();
-    if (phase === 'battle') {
-      const active = teams.filter(({ id, owner }) => id === owner);
-      while (nextScoreAt <= Math.min(now, endsAt)) {
-        for (const team of active) {
-          for (let bot = 0; bot < BOTS_PER_TEAM; bot += 1) {
-            team.score += Math.floor(Math.random() * 4);
-          }
-        }
-        nextScoreAt += SCORE_INTERVAL_MS;
-      }
-      if (now >= endsAt) {
-        active.sort((a, b) => b.score - a.score || b.tieBreak - a.tieBreak);
-        winner = active[0].id;
-        loser = active.at(-1).id;
-        for (const team of teams) {
-          if (team.owner === loser) team.owner = winner;
-        }
-        phase = active.length === 2 ? 'crown' : 'break';
-        endsAt = now + BREAK_MS;
-      }
-    } else if (now >= endsAt) {
-      if (phase === 'crown') {
-        for (const team of teams) team.owner = team.id;
-        round = 1;
-      } else {
-        round += 1;
-      }
-      startBattle(now);
-    } else {
-      return;
-    }
-    emit();
+  function schedule() {
+    timer = setTimeout(tick, Math.max(0, nextScoreAt - Date.now()));
   }
 
-  startBattle(Date.now());
-  onStatus('Bots-only demo');
+  function tick() {
+    const now = Date.now();
+    while (nextScoreAt <= Math.min(now, deadline)) {
+      // Every borough gets a five-second rally. The last one lands in the final push.
+      const rally = Math.floor((nextScoreAt - startedAt - 1) / 5_000);
+      const rallyTeam = teams[(firstRally + rally) % teams.length];
+      for (const team of teams) {
+        for (let bot = 0; bot < BOTS_PER_TEAM; bot += 1) {
+          team.score += Math.floor(Math.random() * 4) + Number(team === rallyTeam);
+        }
+      }
+      nextScoreAt += SCORE_INTERVAL_MS;
+    }
+
+    if (now < deadline) {
+      schedule();
+      emit();
+      return;
+    }
+
+    // Keep the arena's team order as the shared tiebreaker in the standings.
+    const standings = [...teams].sort((a, b) => b.score - a.score);
+    const winner = standings[0];
+    const loser = standings.at(-1);
+    loser.owner = winner.id;
+    emit(winner, loser);
+  }
+
+  schedule();
+  onStatus('Bots-only pitch battle · 30 seconds');
   emit();
-  const timer = setInterval(tick, SCORE_INTERVAL_MS);
-  return () => clearInterval(timer);
+  return () => clearTimeout(timer);
 }
