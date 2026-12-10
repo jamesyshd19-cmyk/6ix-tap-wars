@@ -1,3 +1,6 @@
+import {setupSound,tapSound,countdownSound} from './arcade-sound.js';
+import {bindPitch} from './pitch-controls.js';
+import {bindMapCamera} from './map-camera.js';
 import QRCode from 'qrcode';
 import { AMALGAMATION_FACTS, TEAMS as BOROUGH_COPY } from './copy.js';
 import './game.css';
@@ -40,6 +43,9 @@ const num = (value) => Number(value || 0).toLocaleString('en-CA');
 const colorOf = (id) => BY_ID[id]?.color ?? '#faf6dc';
 
 let state = null;
+let pitching = false;
+let liveSnapshot;
+let liveStatus = 'Connecting…';
 let joining = null;
 let changingSide = false;
 let mapKey = '';
@@ -129,7 +135,7 @@ app.innerHTML = `
   </section>`}
 
   <section class="ranking" aria-label="Live ranking">
-    <h2>Live ranking <span id="round"></span></h2>
+    <h2><span id="ranking-label">Live ranking</span> <span id="round"></span></h2>
     <ol id="ranks"><li class="empty">Waiting for scores…</li></ol>
     ${isScreen ? '' : intermission}
   </section>
@@ -148,6 +154,8 @@ app.innerHTML = `
 const $ = (id) => document.getElementById(id);
 
 $('map').innerHTML = renderMap([]);
+bindMapCamera();
+setupSound();
 $('icon-human').innerHTML = sprite('human');
 $('icon-bot').innerHTML = sprite('bot');
 
@@ -178,12 +186,13 @@ function toast(message) {
 function renderCountdown() {
   if (!state) return;
   const left = Math.max(0, Math.ceil((Date.parse(state.endsAt) - Date.now()) / 1000) || 0);
+  countdownSound(state.roundId, state.phase, left);
   const el = $('countdown');
   el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   el.classList.toggle('urgent', state.phase === 'battle' && left > 0 && left <= 10);
   $('phase-label').textContent =
     state.phase === 'battle' ? (left <= 10 ? 'Final push' : 'Battle ends')
-      : state.phase === 'break' ? 'Next battle' : 'New game';
+      : state.phase === 'break' ? 'Next battle' : state.pitch ? 'Pitch complete' : 'New game';
 }
 
 function renderBanner() {
@@ -194,7 +203,10 @@ function renderBanner() {
   let title;
   let sub;
 
-  if (phase === 'crown') {
+  if (phase === 'crown' && state.pitch) {
+    title = `${nameOf(winner)} wins the pitch battle!`;
+    sub = `${nameOf(winner)} takes ${nameOf(loser)}. Press P to replay.`;
+  } else if (phase === 'crown') {
     title = `${nameOf(winner)} is the 6ix!`;
     sub = 'All six boroughs, one crown. A new game starts soon.';
   } else if (phase === 'break') {
@@ -413,7 +425,7 @@ function onStatus(message) {
 }
 
 async function pick(id) {
-  if (!state || joining) return;
+  if (pitching || !state || joining) return;
   const team = state.teams.find((t) => t.id === id);
   if (!team) return;
   joining = team.owner;
@@ -450,7 +462,8 @@ function resetCombo() {
 
 function punch(event) {
   if (!state || state.phase !== 'battle' || !myTeamId()) return;
-  if (!tap()) return;
+  if (pitching || !tap()) return;
+  tapSound();
   combo += 1;
   clearTimeout(comboTimer);
   comboTimer = setTimeout(resetCombo, 900);
@@ -514,8 +527,34 @@ setInterval(() => {
   renderCountdown();
   renderNote();
 }, 250);
-const launch = isDemo ? import('./pitch.js').then(({startPitch}) => startPitch(onState, onStatus)) : start(onState, onStatus);
-Promise.resolve(launch).catch((error) => onStatus(error?.message || 'Could not connect. Refresh to retry.'));
+bindPitch({
+  onState, onStatus,
+  onMode(active) {
+    pitching = active;
+    state = null;
+    mapKey = '';
+    capturedUntil.clear();
+    app.classList.toggle('is-pitch', active);
+    $('ranking-label').textContent = active ? 'Pitch ranking' : 'Live ranking';
+    if (!active) {
+      if (liveSnapshot) onState(liveSnapshot);
+      else {
+        $('headline').textContent = 'Connecting to the live arena…';
+        $('map').innerHTML = renderMap([]);
+        $('ranks').replaceChildren();
+        $('countdown').textContent = '–:––';
+      }
+      onStatus(liveStatus);
+    }
+  },
+});
+if (!isDemo) start(snapshot => {
+  liveSnapshot = snapshot;
+  if (!pitching) onState(snapshot);
+}, status => {
+  liveStatus = status;
+  if (!pitching) onStatus(status);
+});
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});

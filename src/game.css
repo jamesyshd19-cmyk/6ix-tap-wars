@@ -279,3 +279,6 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 .join-instructions, .history { color: var(--muted); font-size: .82rem; line-height: 1.45; }
 .history { grid-column: 1 / -1; padding-block: 4px; }
 .is-screen .history { display: none; }
+
+.is-pitch .play { display: none; }
+.ranking h2 #ranking-label { color: var(--ink); font-weight: 700; }
