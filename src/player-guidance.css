@@ -1,0 +1,59 @@
+/* Seat-loss guidance inside the picker. Ordinary joins never see any of it. */
+.arena .player-guidance {
+  --team: var(--gold);
+  padding: 7px 10px;
+  background: color-mix(in srgb, var(--team) 12%, var(--bg));
+  border: 3px solid var(--team);
+  box-shadow: 4px 4px 0 #000;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.arena .player-guidance strong {
+  display: block;
+  font: 700 0.78rem/1.35 var(--pixel);
+  text-wrap: balance;
+}
+
+/* It takes the place of the rules line, so the buttons barely move. */
+.arena .picker[data-guidance] .join-instructions { display: none; }
+/* A waitlist or join error below gives the next step instead. */
+.arena .picker:has(> .join-error:not([hidden])) .player-guidance-next { display: none; }
+
+/* Fallen boroughs drop back to dashed outlines so the survivors stand out.
+   They stay tappable and still lead to their new owner. */
+.arena .picker[data-guidance] .borough.is-merged {
+  background: var(--panel);
+  color: var(--muted);
+  border: 2px dashed color-mix(in srgb, var(--team) 65%, var(--panel));
+  box-shadow: none;
+}
+
+.arena .picker[data-guidance] .borough[data-guidance-last]::after {
+  content: 'WAS YOURS';
+  content: 'WAS YOURS' / 'was yours';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 5px;
+  background: var(--ink);
+  color: #10121d;
+  font: 700 0.55rem/1.2 var(--pixel);
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 #000;
+  pointer-events: none;
+}
+
+.arena .player-guidance-announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 759px) and (max-height: 680px) {
+  .arena:not(.is-screen) .player-guidance { padding-block: 4px; font-size: 0.8rem; line-height: 1.3; }
+  .arena:not(.is-screen) .player-guidance strong { font-size: 0.7rem; }
+}

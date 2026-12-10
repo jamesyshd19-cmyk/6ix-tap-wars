@@ -9,6 +9,7 @@ import { AMALGAMATION_FACTS, TEAMS as BOROUGH_COPY } from './copy.js';
 import './game.css';
 import './effects.css';
 import './arcade-polish.css';
+import {bindPlayerGuidance} from './player-guidance.js';
 import { renderMap, sprite } from './map.js';
 import { TEAM_COLORS } from './team-colors.js';
 import { start, join, tap, refreshCrowd, crowdPlay, loadEncore } from './live.js';
@@ -171,6 +172,7 @@ app.innerHTML = `
 `;
 
 const $ = (id) => document.getElementById(id);
+const updateGuidance = bindPlayerGuidance({picker: $('picker'), dock: $('dock')});
 const updateFrontPage = bindFrontPage(document.querySelector('.ranking'));
 
 $('map').innerHTML = renderMap([]);
@@ -455,6 +457,7 @@ function onState(next) {
   renderMapArea(prev);
   renderRanking();
   renderControls();
+  updateGuidance(next, prev, pitching);
 }
 
 function onStatus(message) {
