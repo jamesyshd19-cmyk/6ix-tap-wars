@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cityTerrain } from '../src/city-terrain.js';
 import { cityBuildings } from '../src/city-buildings.js';
 import { downtownFootprints } from '../src/downtown-footprints.js';
+import { boroughLines } from '../src/border-lines.js';
 import { GEO, project } from '../src/geography.js';
 import { TEAMS } from '../src/copy.js';
 
@@ -21,7 +22,7 @@ const output = process.env.BAKE_OUT
   : new URL('../src/art/', import.meta.url);
 
 // Runs inside Chromium so decoding, rasterizing, and PNG encoding share one canvas.
-async function renderLayer({ artwork, width, height }) {
+async function renderLayer({ artwork, width, height, cityPath }) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"
     viewBox="0 0 640 360" shape-rendering="crispEdges">${artwork}</svg>`;
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
@@ -41,12 +42,29 @@ async function renderLayer({ artwork, width, height }) {
 
   const pixels = context.getImageData(0, 0, width, height);
   const { data } = pixels;
+  // The same six outlines drive territory hit testing. Everything outside stays
+  // visible as context, in a separate grayscale ramp at both camera scales.
+  const mask = document.createElement('canvas');
+  mask.width = width;
+  mask.height = height;
+  const maskContext = mask.getContext('2d');
+  maskContext.scale(width / 640, height / 360);
+  maskContext.fill(new Path2D(cityPath), 'evenodd');
+  const city = maskContext.getImageData(0, 0, width, height).data;
   const histogram = new Map();
+  const grayRamp = new Set();
   const rgbAt = i => (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
   let transparent = false;
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < 128) {
       transparent = true;
+      continue;
+    }
+    if (city[i + 3] < 128) {
+      const luminance = .2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2];
+      const gray = 15 * Math.round((12 + .84 * luminance) / 15);
+      data[i] = data[i + 1] = data[i + 2] = gray;
+      grayRamp.add(gray);
       continue;
     }
     const rgb = rgbAt(i);
@@ -75,7 +93,7 @@ async function renderLayer({ artwork, width, height }) {
     rgb >>> 16, (rgb >>> 8) & 255, rgb & 255, count, rgb,
   ]);
   // Transparent black takes one slot in the image's 96-color budget.
-  const limit = transparent ? 95 : 96;
+  const limit = 96 - Number(transparent) - grayRamp.size;
   const replacements = new Map();
   if (colors.length > limit) {
     const boxes = [colorBox(colors)];
@@ -104,7 +122,7 @@ async function renderLayer({ artwork, width, height }) {
       data.fill(0, i, i + 4);
     } else {
       const color = replacements.get(rgbAt(i));
-      if (color) data.set(color, i);
+      if (city[i + 3] >= 128 && color) data.set(color, i);
       data[i + 3] = 255;
     }
   }
@@ -162,6 +180,7 @@ try {
   const kept = (footprints.match(/stroke-width="\.14"/g) ?? []).length;
   console.log(`detail: ${kept} downtown footprints clear of ${zones.length} landmarks and labels`);
   const layers = [];
+  const cityPath = Object.values(boroughLines().outlines).join(' ');
   for (const { name, width, height, overview } of [
     { name: 'overview', width: 480, height: 270, overview: true },
     { name: 'detail', width: 960, height: 540, overview: false },
@@ -170,7 +189,7 @@ try {
       ['terrain', cityTerrain(project, { overview })],
       ['buildings', (overview ? '' : footprints) + landmarks],
     ]) {
-      const png = await page.evaluate(renderLayer, { artwork, width, height });
+      const png = await page.evaluate(renderLayer, { artwork, width, height, cityPath });
       layers.push({ filename: `${layer}-${name}.png`, png: Buffer.from(png, 'base64') });
     }
   }
