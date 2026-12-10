@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
 // Precache only build outputs. Supabase requests always go directly to the server.
@@ -8,7 +9,7 @@ export default defineConfig({
     generateBundle(_, bundle) {
       const urls = ['/index.html', '/crown.svg', ...Object.keys(bundle)
         .filter(name => name.startsWith('assets/')).map(name => '/' + name)]
-      const version = createHash('sha256').update(urls.join('|')).digest('hex').slice(0, 12)
+      const version = createHash('sha256').update(urls.join('|')).update(readFileSync('index.html')).update(readFileSync('public/crown.svg')).digest('hex').slice(0, 12)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: `
 const CACHE = '6ix-pitch-${version}';
 const ASSETS = ${JSON.stringify(urls)};
