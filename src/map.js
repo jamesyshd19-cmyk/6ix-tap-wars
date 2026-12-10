@@ -74,13 +74,16 @@ export function sprite(kind) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
 }
 
-export function renderMap(teams = [], {winner,loser,phase} = {}) {
+export function renderMap(teams = [], {winner,loser,phase,previousOwners} = {}) {
   const owners = new Map(teams.map(team => [team.id,team.owner]));
   const land = districts.map(([id,name,color],i) => {
     const owner = colors.has(owners.get(id)) ? owners.get(id) : id;
     const classes = [owner !== id && 'captured', phase !== 'battle' && winner === id && 'winner',
       phase !== 'battle' && loser === id && 'loser'].filter(Boolean).join(' ');
-    return `<path data-borough="${id}" class="${classes}" d="${paths[i]}" fill="${colors.get(owner) || color}" stroke="${ink}" stroke-width="2"><title>${name} · ${districts.find(d=>d[0]===owner)[1]}</title></path>`;
+    const justCaptured = phase !== 'battle' && loser && owner === winner &&
+      (id === loser || previousOwners?.[id] === loser);
+    const overlay = justCaptured ? `<path class="capture-wipe" d="${paths[i]}" fill="${colors.get(loser)}" pointer-events="none"/>` : '';
+    return `<path data-borough="${id}" class="${classes}" d="${paths[i]}" fill="${colors.get(owner) || color}" stroke="${ink}" stroke-width="2"><title>${name} · ${districts.find(d=>d[0]===owner)[1]}</title></path>${overlay}`;
   }).join('');
   const labels = districts.map(([,name,,x,y]) => {
     const w = name.length * 5.5 + 8;
