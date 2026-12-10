@@ -101,6 +101,7 @@ app.innerHTML = `
       <span class="census-item"><i id="icon-bot" aria-hidden="true"></i><b id="bots">–</b> <span id="bot-label">bots</span></span>
       <span class="status" id="status" role="status">Connecting…</span>
     </div>
+    <p class="map-credit">Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/" target="_blank" rel="noopener">Open Government Licence – Toronto</a>.</p>
   </section>
 
   ${isScreen ? '' : `

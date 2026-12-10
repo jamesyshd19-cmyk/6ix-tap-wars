@@ -292,3 +292,6 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
   .arena:not(.is-screen) .banner { min-height: 44px; padding: 6px 9px; }
   .arena:not(.is-screen) .borough { min-height: 46px; }
 }
+
+.arena .map-credit { color: var(--muted); font: 400 0.68rem/1.3 var(--body); }
+.map-credit a { color: inherit; text-underline-offset: 2px; }
