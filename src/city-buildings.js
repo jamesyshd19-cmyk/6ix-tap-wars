@@ -312,11 +312,110 @@ const streets = [
   { types: ['vg', 'shop', 'vb'], path: [[-79.3880, 43.6750], [-79.3970, 43.7000], [-79.4040, 43.7300], [-79.4080, 43.7480]] }, // Yonge
 ];
 
-export function cityBuildings(project) {
+// Overview: a few oversized-on-purpose vignettes with plenty of open ground, for
+// the zoomed-out map. Pastel paint, a softer outline and the same oblique camera.
+// Each drawing is centred on x = 0 and stands on y = 0.
+const SOFT = '#715d74';
+const mint = { front: '#bfe0cb', side: '#8fbaa8', roof: '#8d7fa8', roofLit: '#ada0c6' };
+const peach = { front: '#f5c4a8', side: '#cf9787', roof: '#6f9d9a', roofLit: '#93bdb5' };
+const butter = { front: '#f8e1a6', side: '#d0b484', roof: '#c9787a', roofLit: '#e49a94' };
+const move = (x, svg, y = 0) => `<g transform="translate(${x} ${y})">${svg}</g>`;
+const tree = (x, y = 0) => move(x,
+  '<path fill="#a98873" d="M-1-4h2v4h-2z"/><path fill="#94c799" d="M-2-12h4v2h2v5h-2v2h-4v-2h-2v-5h2z"/><path fill="#c3e5b6" stroke="none" d="M-2-10h3v2h-3z"/>', y);
+const flag = (u, v, z) => stroke(line([[u, v, z], [u, v, z + 9]]), SOFT, .8)
+  + face([[u, v, z + 9], [u + 6, v, z + 8], [u, v, z + 5.5]], '#e8827c');
+const awning = (u, w, z, a, b) => Array.from({ length: Math.round(w / 3) }, (_, i) =>
+  face([[u + i * 3, 0, z], [u + i * 3 + 3, 0, z], [u + i * 3 + 3, -3, z - 2.5], [u + i * 3, -3, z - 2.5]], i % 2 ? b : a)).join('');
+const pastelTower = (w, h, front, side, glass) =>
+  move(-(w + 4) / 2, office(w, 8, h, front, side, glass, '#fff4dc'));
+
+function cottage(c) {
+  return move(-8, frontGable(11, 9, 9, 7, c) + pane(1.8, 2.2) + door(6.8, 0, '#8a6272') + pane(4.3, 10, 2.4, 2.4) + chimney(8, 5, 11));
+}
+function lowHouse(c) {
+  return move(-10, bungalow({ ...c, mortar: c.front }));
+}
+// Montgomery's Inn: the symmetrical stone inn on Dundas West.
+function inn() {
+  const stone = { front: '#f3e2c4', side: '#ccb497', mortar: '#fff0d6', roof: '#7e8fb0', roofLit: '#a0b0cc' };
+  return move(-12, chimney(1.5, 3, 14) + sideGable(20, 8, 11, 5, stone) + chimney(16.5, 3, 14)
+    + [2, 8.8, 15.6].map(u => pane(u, 6.5)).join('') + pane(2, 1.6) + pane(15.6, 1.6) + door(8.7, 0, '#a85f63'));
+}
+function cornerShop(wall, shade, stripe) {
+  return move(-11, block(18, 8, 12, { front: wall, side: shade, roof: '#fff0d4', deck: shade }, { plant: false })
+    + pane(2, 7.5, 3, 2.4) + pane(7.5, 7.5, 3, 2.4) + pane(13, 7.5, 3, 2.4)
+    + pane(2, 1, 7, 3, 0, '#a9d3da') + door(12, 0, '#8a6272', 4.2) + awning(0, 18, 6.2, stripe, '#fff4dc'));
+}
+// North York Civic Centre: a broad colonnade around a raised council block.
+function northCivic() {
+  const stone = { front: '#f4e9d8', side: '#c9b8ab', roof: '#fff7e6', deck: '#d9cbbd' };
+  return move(-15, block(26, 9, 8, stone, { plant: false })
+    + [2, 6.5, 17, 21.5].map(u => face([[u, 0, 0], [u + 2.2, 0, 0], [u + 2.2, 0, 6], [u, 0, 6]], '#8fb8c4')).join('')
+    + door(11.7, 0, '#a85f63', 5)
+    + block(12, 6, 7, { ...stone, bands: '#8fb8c4' }, { u: 7, v: 2, z: 8, plant: false })
+    + flag(13, 5, 15));
+}
+// Scarborough Civic Centre: white terraces stepping up to a round glass atrium.
+function eastCivic() {
+  const white = { front: '#f7f0e3', side: '#c7bcb6', light: '#fffaf0', roof: '#fff8ea', bands: '#8fb8c4' };
+  return extrude(ring(0, 0, 17, 16, 9), 0, 6, white)
+    + extrude(ring(-1, 1, 12, 16, 7), 6, 5, white)
+    + extrude(ring(-1, 1, 6, 12, 4), 11, 4, { front: '#a9d3da', side: '#7ba9b8', roof: '#d6eeee' })
+    + flag(0, 0, 15);
+}
+
+// [drawing, half-width of its patch of ground]
+const vignettes = {
+  cn: [`<g transform="scale(.44)">${cnTower()}</g>`, 8],
+  dome: [`<g transform="scale(.64)">${rogersCentre()}</g>`, 13],
+  towerCream: [pastelTower(9, 31, '#fbefd8', '#cbbbac', '#7fa9bd'), 8],
+  towerBlue: [pastelTower(9, 23, '#b9d4e6', '#8aa9c4', '#5f84a6'), 8],
+  northCivic: [northCivic(), 18],
+  northTower: [pastelTower(9, 24, '#d5c8ea', '#a899c4', '#6f7fa8'), 8],
+  northCondo: [pastelTower(9, 17, '#f5c4a8', '#cf9787', '#6f8fa8'), 8],
+  eastCivic: [eastCivic(), 20],
+  eastHouse: [tree(-14) + lowHouse(peach), 17],
+  inn: [inn() + tree(18), 17],
+  westHouse: [lowHouse(mint) + tree(14), 15],
+  yorkShop: [cornerShop('#f6cf9f', '#cca27f', '#e8827c'), 13],
+  yorkHouse: [cottage(butter) + tree(11), 13],
+  leasideHouse: [cottage(peach) + tree(-12), 13],
+  diner: [cornerShop('#c9e6d6', '#98c0b0', '#6faeb4'), 13],
+};
+
+// [drawing, lon, lat] — placed beside the borough names, never under them.
+const overviewSites = [
+  // Toronto: the downtown skyline, just east of the borough name
+  ['towerCream', -79.3434, 43.6600], ['towerBlue', -79.3258, 43.6600],
+  ['cn', -79.3623, 43.6455], ['dome', -79.3384, 43.6446],
+  // North York Centre
+  ['northTower', -79.4535, 43.7640], ['northCivic', -79.4210, 43.7590], ['northCondo', -79.3890, 43.7630],
+  // Scarborough
+  ['eastCivic', -79.2580, 43.7480], ['eastHouse', -79.1950, 43.7937],
+  // Etobicoke
+  ['westHouse', -79.5640, 43.7050], ['inn', -79.5280, 43.6440],
+  // York
+  ['yorkHouse', -79.4850, 43.6920], ['yorkShop', -79.4340, 43.6873],
+  // East York
+  ['leasideHouse', -79.3560, 43.7110], ['diner', -79.3182, 43.7091],
+];
+
+function overviewScene(screen) {
+  const placed = overviewSites
+    .map(([id, lon, lat]) => [id, ...screen(lon, lat).map(Math.round)])
+    .sort((a, b) => a[2] - b[2] || a[1] - b[1]); // south draws over north
+  return `<g class="city-buildings city-overview" pointer-events="none" aria-hidden="true" shape-rendering="crispEdges">`
+    + placed.map(([id, x, y]) => `<ellipse cx="${x + 1}" cy="${y}" rx="${vignettes[id][1]}" ry="4" fill="#f6ebc6" fill-opacity=".85"/>`).join('')
+    + placed.map(([id, x, y]) => `<g class="vignette" data-vignette="${id}" transform="translate(${x} ${y})" stroke="${SOFT}" stroke-width=".65" stroke-linejoin="round">${vignettes[id][0]}</g>`).join('')
+    + '</g>';
+}
+
+export function cityBuildings(project, { overview = false } = {}) {
   const screen = (lon, lat) => {
     const p = project(lon, lat);
     return Array.isArray(p) ? p : [p.x, p.y];
   };
+  if (overview) return overviewScene(screen);
   const placed = [];
   const taken = [];
   const area = (id, x, y) => {
