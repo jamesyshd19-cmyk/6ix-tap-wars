@@ -282,3 +282,13 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 
 .is-pitch .play { display: none; }
 .ranking h2 #ranking-label { color: var(--ink); font-weight: 700; }
+
+@media (max-width: 420px) and (max-height: 680px) {
+  .arena:not(.is-screen) { gap: 7px; }
+  .arena:not(.is-screen) .picker { gap: 6px; }
+  .arena:not(.is-screen) .nick { flex-direction: row; align-items: center; }
+  .arena:not(.is-screen) .nick > span { flex: 0 0 6.2em; }
+  .arena:not(.is-screen) .nick input { min-width: 0; }
+  .arena:not(.is-screen) .banner { min-height: 44px; padding: 6px 9px; }
+  .arena:not(.is-screen) .borough { min-height: 46px; }
+}
