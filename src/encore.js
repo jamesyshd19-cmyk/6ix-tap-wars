@@ -1,3 +1,5 @@
+import { TEAM_COLORS as COLORS } from './team-colors.js';
+import { boroughLines } from './border-lines.js';
 import { GEO } from './geography.js';
 import { TEAMS } from './copy.js';
 import './encore.css';
@@ -19,10 +21,6 @@ import './encore.css';
 
 const IDS = TEAMS.map((t) => t.id);
 const NAMES = Object.fromEntries(TEAMS.map((t) => [t.id, t.name]));
-const COLORS = {
-  etobicoke: '#ff9254', york: '#f5cb51', 'north-york': '#a689ff',
-  toronto: '#39dcc5', 'east-york': '#ef719d', scarborough: '#64abff',
-};
 const CODES = { etobicoke: 'ET', york: 'YK', 'north-york': 'NY', toronto: 'TO', 'east-york': 'EY', scarborough: 'SC' };
 
 const REPLAY_MS = 10_000;
@@ -103,29 +101,14 @@ export function planEncore(snapshot, records) {
   return { kind, reason, steps: steps.map((s) => ({ ...s, land: null, owners: null })), missing, finalOwners };
 }
 
-// Bounds of the six boroughs on the 640 x 360 canvas, so the mini-map is all land.
-let viewBox;
-function miniViewBox() {
-  if (viewBox) return viewBox;
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const { path } of GEO) {
-    const n = path.match(/-?\d+(?:\.\d+)?/g).map(Number);
-    for (let i = 0; i + 1 < n.length; i += 2) {
-      x0 = Math.min(x0, n[i]); x1 = Math.max(x1, n[i]);
-      y0 = Math.min(y0, n[i + 1]); y1 = Math.max(y1, n[i + 1]);
-    }
-  }
-  const pad = 6;
-  viewBox = [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad].map((v) => Math.round(v)).join(' ');
-  return viewBox;
-}
-
+// Use the same precomputed land paths as the live map, including its shoreline.
 function miniMap(owners, label) {
-  const land = GEO.map(({ id, path }) =>
-    `<path data-encore="${id}" d="${path}" fill="${COLORS[owners[id]]}" fill-rule="evenodd"/>`).join('');
+  const { outlines } = boroughLines();
+  const land = GEO.map(({ id }) =>
+    `<path data-encore="${id}" d="${outlines[id]}" fill="${COLORS[owners[id]]}" fill-rule="evenodd"/>`).join('');
   const codes = GEO.map(({ id, cx, cy }) =>
     `<text x="${id === 'etobicoke' ? cx - 14 : cx}" y="${(id === 'york' ? cy - 5 : cy) + 4}">${CODES[id]}</text>`).join('');
-  return `<svg class="encore-map" viewBox="${miniViewBox()}" shape-rendering="crispEdges" role="img" aria-label="${esc(label)}">
+  return `<svg class="encore-map" viewBox="78 15 490 345" shape-rendering="crispEdges" role="img" aria-label="${esc(label)}">
     <g class="encore-land">${land}</g><g class="encore-codes" aria-hidden="true">${codes}</g></svg>`;
 }
 
