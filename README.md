@@ -19,10 +19,16 @@ On January 1, 1998, Metro Toronto ended and its six municipalities became one Ci
 - **Overflow:** if your borough is full, you join another with a free seat. If every seat is taken, you spectate until the next break.
 - **Leases:** a seat is held for 30 seconds without a call. After that, a bot can take it back.
 
+## Play from the crowd
+
+Open **Join the crowd** on your phone. Cheer for a surviving borough to light the pixel CN Tower in its colour. You can change your cheer during the round. A tie leaves the tower neutral.
+
+While watching without a seat, pick which borough you think will fall. Picks close with ten seconds left. The break reveals how many watchers called it and your record for this game. Borough scores still come from their five seats.
+
 ## Projector and phones
 
-1. Open `/?screen=1` on the projector. This view has no controls. It shows the live ranking, the countdown and a QR code.
-2. Players scan the QR code, optionally enter a nickname, then pick a borough (up to 16 characters). Without one, they get a generated name.
+1. Open `/?screen=1` on the projector. It shows the live ranking, the countdown and a QR code.
+2. Players scan the QR code, optionally enter a nickname of up to 16 characters, then pick a borough. Without one, they get a generated name.
 3. Players tap the pad to score. The server caps the scoring rate.
 
 Press **P** or choose **Start 30-second bot battle** to run a standalone pitch battle. Six teams of five bots compete for 30 seconds. Press P again to replay. The projector keeps its QR pointed at the live room. Open the game once online before presenting so the pitch can reopen offline.
