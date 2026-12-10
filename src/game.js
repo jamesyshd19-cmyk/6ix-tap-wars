@@ -14,6 +14,20 @@ const TEAMS = [
   ['scarborough', 'Scarborough', '#64abff'],
 ].map(([id, name, color]) => ({ id, name, color }));
 const BY_ID = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
+const CRIES = {
+  etobicoke: 'Etobicoke rolls!',
+  york: 'York stands tall!',
+  'north-york': 'North York soars!',
+  toronto: 'Toronto turns it up!',
+  'east-york': 'East York roars!',
+  scarborough: 'Scarborough rises!',
+};
+const JOKES = [
+  'Amalgamation: the group project where six cities had to share one name.',
+  'North York asked for a recount. Scarborough asked for faster thumbs.',
+  'Your thumb has now done more cardio than you have today.',
+];
+const NOTE_MS = 6000;
 
 const params = new URLSearchParams(location.search);
 const isDemo = params.get('demo') === '1';
@@ -34,6 +48,22 @@ let comboTimer;
 let toastTimer;
 let leader = { roundId: null, id: null };
 const capturedUntil = new Map();
+const rankRows = new Map();
+let note = { key: '', at: 0, index: -1 };
+
+// Sits in the stage on the projector (breaks only) and under the ranking on phones.
+const intermission = `
+  <div class="intermission" id="intermission">
+    <div class="break-note" id="break-note" hidden>
+      <h3 id="note-kind"></h3>
+      <p id="note-text"></p>
+    </div>
+    <div class="mvp" id="mvp" hidden>
+      <h3>Top five tappers</h3>
+      <ol id="leaders"></ol>
+      <p class="mvp-empty" id="mvp-empty">No human taps this battle. Join the next one!</p>
+    </div>
+  </div>`;
 
 const app = document.querySelector('#app');
 app.className = isScreen ? 'arena is-screen' : 'arena';
@@ -54,6 +84,7 @@ app.innerHTML = `
       <span id="banner-art" aria-hidden="true"></span>
       <div><h2 id="headline">Loading the arena…</h2><p id="subline">Toronto merged in 1998. Tonight it happens every battle.</p></div>
     </div>
+    ${isScreen ? intermission : ''}
     <div class="map-wrap">
       <div class="map" id="map"></div>
       <div class="map-labels" id="map-labels" aria-hidden="true"></div>
@@ -100,10 +131,7 @@ app.innerHTML = `
   <section class="ranking" aria-label="Live ranking">
     <h2>Live ranking <span id="round"></span></h2>
     <ol id="ranks"><li class="empty">Waiting for scores…</li></ol>
-    <div class="mvp" id="mvp" hidden>
-      <h3>Top tappers</h3>
-      <ol id="leaders"></ol>
-    </div>
+    ${isScreen ? '' : intermission}
   </section>
 
   <aside class="invite">
@@ -229,35 +257,78 @@ function placeLabels() {
 }
 new ResizeObserver(() => placeLabels()).observe($('map'));
 
+const crew = (kind, count) =>
+  `<span>${sprite(kind)}<b>${num(count)}</b> ${kind}${count === 1 ? '' : 's'}</span>`;
+
+// Rows are kept between polls so the score bars can slide instead of redrawing.
+function rankRow(id) {
+  let row = rankRows.get(id);
+  if (!row) {
+    row = document.createElement('li');
+    row.innerHTML = '<span class="place"></span><span class="rank-name"></span><b class="score"></b><span class="crew"></span>';
+    rankRows.set(id, row);
+  }
+  return row;
+}
+
 function renderRanking() {
   const alive = survivors(state.teams);
   const merged = state.teams.filter((t) => t.owner !== t.id);
   const top = Math.max(1, ...alive.map((t) => t.score));
   const mine = myTeamId();
+  const list = $('ranks');
+  list.querySelector('.empty')?.remove();
   $('round').textContent = `Round ${state.round}`;
-  $('ranks').innerHTML =
-    alive.map((t, i) => {
-      const danger = state.phase === 'battle' && alive.length > 1 && i === alive.length - 1 && alive[i - 1]?.score > t.score;
-      return `
-      <li class="rank${t.score > 0 && t.score === alive[0].score ? ' leading' : ''}${t.id === mine ? ' mine' : ''}" style="--team:${colorOf(t.id)};--fill:${t.score / top}">
-        <span class="place">${i + 1}</span>
-        <span class="rank-name">${esc(t.name)}${t.id === mine ? ' <em>you</em>' : ''}${danger ? ' <em class="danger">at risk</em>' : ''}</span>
-        <b class="score">${num(t.score)}</b>
-        <span class="crew">${num(t.humans)} human${t.humans === 1 ? '' : 's'} · ${num(t.bots)} bot${t.bots === 1 ? '' : 's'}</span>
-      </li>`;
-    }).join('') +
-    merged.map((t) => `
-      <li class="rank merged" style="--team:${colorOf(t.owner)}">
-        <span class="place">×</span>
-        <span class="rank-name">${esc(t.name)}</span>
-        <span class="score">joined ${esc(nameOf(t.owner))}</span>
-      </li>`).join('');
 
+  [...alive, ...merged].forEach((t, i) => {
+    const out = t.owner !== t.id;
+    // Only a strict last place is in danger; a tie at the bottom is not.
+    const danger = !out && state.phase === 'battle' && alive.length > 1 && i === alive.length - 1 && alive[i - 1].score > t.score;
+    const row = rankRow(t.id);
+    row.className = [
+      'rank',
+      out && 'merged',
+      danger && 'in-danger',
+      !out && t.score > 0 && t.score === alive[0].score && 'leading',
+      !out && t.id === mine && 'mine',
+    ].filter(Boolean).join(' ');
+    row.style.setProperty('--team', colorOf(t.owner));
+    row.style.setProperty('--fill', out ? 1 : t.score / top);
+    const [place, name, score, detail] = row.children;
+    place.textContent = out ? '×' : i + 1;
+    name.innerHTML = `${esc(t.name)}${!out && t.id === mine ? ' <em>you</em>' : ''}${danger ? ' <em class="danger">IN DANGER</em>' : ''}`;
+    // A borough that just fell still carries its final score until the next battle.
+    score.textContent = !out ? num(t.score) : t.score ? `Final ${num(t.score)}` : 'Out';
+    detail.innerHTML = out ? `Merged into ${esc(nameOf(t.owner))}` : crew('human', t.humans) + crew('bot', t.bots);
+    // Move a row only when its position changes, so animations are not restarted.
+    if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
+  });
+
+  const resting = state.phase !== 'battle';
   const leaders = (state.leaders ?? []).slice(0, 5);
-  $('mvp').hidden = !leaders.length;
+  app.classList.toggle('is-break', resting);
+  $('intermission').hidden = isScreen && !resting;
+  $('mvp').hidden = !resting && !leaders.length;
+  $('mvp-empty').hidden = Boolean(leaders.length);
   $('leaders').innerHTML = leaders
-    .map((l) => `<li><span>${esc(l.name || 'Anonymous')}</span><b>${num(l.score)}</b></li>`)
+    .map((l, i) => `<li><i>${i + 1}</i><span>${esc(l.name || 'Anonymous')}</span><b>${num(l.score)}</b></li>`)
     .join('');
+  renderNote();
+}
+
+// Alternates facts and jokes: a new one each break, then every few seconds.
+function renderNote() {
+  if (!state) return;
+  const resting = state.phase !== 'battle';
+  $('break-note').hidden = !resting;
+  if (!resting) return;
+  const key = `${state.roundId}:${state.phase}`;
+  if (key === note.key && Date.now() - note.at < NOTE_MS) return;
+  const notes = AMALGAMATION_FACTS.flatMap((fact, i) => [['6ix fact', fact], ['Joke break', JOKES[i % JOKES.length]]]);
+  note = { key, at: Date.now(), index: (note.index + 1) % notes.length };
+  const [kind, text] = notes[note.index];
+  $('note-kind').textContent = kind;
+  $('note-text').textContent = text;
 }
 
 function renderControls() {
@@ -302,7 +373,7 @@ function onState(next) {
   if (prev) {
     if (!isScreen && !prev.me?.team && next.me?.team && prev.me?.name) {
       $('join-error').hidden = true;
-      toast(`A seat opened. You’re playing for ${nameOf(next.me.team)}.`);
+      toast(`A seat opened. ${CRIES[next.me.team]}`);
     }
     for (const team of next.teams) {
       const before = prev.teams.find((t) => t.id === team.id);
@@ -311,14 +382,14 @@ function onState(next) {
       }
     }
     if (prev.me?.team && next.me?.team && prev.me.team !== next.me.team) {
-      toast(`You now fight for ${nameOf(next.me.team)}`);
+      toast(`You now fight for ${nameOf(next.me.team)}. ${CRIES[next.me.team]}`);
     }
     if (prev.roundId !== next.roundId) changingSide = false;
   }
 
   const [first, second] = survivors(next.teams);
   if (next.phase === 'battle' && first?.score > (second?.score ?? 0)) {
-    if (leader.roundId === next.roundId && leader.id !== first.id) toast(`${first.name} takes the lead!`);
+    if (leader.roundId === next.roundId && leader.id !== first.id) toast(`${first.name} just passed ${nameOf(leader.id)}!`);
     leader = { roundId: next.roundId, id: first.id };
   }
 
@@ -352,7 +423,8 @@ async function pick(id) {
     const result = await join(team.owner, $('nickname').value.trim());
     changingSide = false;
     if (result?.me?.team && !isScreen) $('tap').focus({preventScroll:true});
-    if (result?.me?.team && result.me.team !== team.owner) toast(`${team.name} is full. You joined ${nameOf(result.me.team)}.`);
+    if (result?.me?.team && result.me.team !== team.owner) toast(`${team.name} is full. You joined ${nameOf(result.me.team)}. ${CRIES[result.me.team]}`);
+    else if (result?.me?.team) toast(CRIES[result.me.team]);
     else if (result && !result.me.team) {
       $('join-error').textContent = 'You’re on the waitlist. Watch the battle and keep this page open for the next seat.';
       $('join-error').hidden = false;
@@ -383,8 +455,8 @@ function punch(event) {
   clearTimeout(comboTimer);
   comboTimer = setTimeout(resetCombo, 900);
   $('meter').style.transform = `scaleX(${Math.min(1, combo / 40)})`;
-  $('rally').textContent =
-    combo >= 40 ? `MEGA RALLY ×${combo}` : combo >= 20 ? `On fire ×${combo}` : `Rally ×${combo}`;
+  const heat = combo >= 40 ? 'MEGA! ' : combo >= 20 ? 'On fire! ' : '';
+  $('rally').textContent = `${heat}${CRIES[myTeamId()]} ×${combo}`;
   navigator.vibrate?.(8);
 
   const pad = $('tap');
@@ -438,7 +510,10 @@ if (!isScreen) {
   });
 }
 
-setInterval(renderCountdown, 250);
+setInterval(() => {
+  renderCountdown();
+  renderNote();
+}, 250);
 const launch = isDemo ? import('./pitch.js').then(({startPitch}) => startPitch(onState, onStatus)) : start(onState, onStatus);
 Promise.resolve(launch).catch((error) => onStatus(error?.message || 'Could not connect. Refresh to retry.'));
 
