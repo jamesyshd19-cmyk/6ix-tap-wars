@@ -33,6 +33,8 @@ While watching without a seat, pick which borough you think will fall. Picks clo
 
 Press **P** or choose **Start 30-second bot battle** to run a standalone pitch battle. Six teams of five bots compete for 30 seconds. Press P again to replay. The projector keeps its QR pointed at the live room. Open the game once online before presenting so the pitch can reopen offline.
 
+When a real game crowns its winner, **Hot off the press** prints a 1080 × 1350 front page with the champion, runner-up, and their final battle scores. Choose Share or Download to keep a copy.
+
 ## Run locally
 
 Requirements: Node.js and npm.
@@ -47,7 +49,7 @@ npm run build   # production build into dist/
 
 1. Create a Supabase project.
 2. In Authentication settings, turn on **anonymous sign-ins**. The browser signs each player in anonymously. Without this, joining fails.
-3. Apply the migration in `supabase/migrations/` to a fresh database, using the Supabase CLI or by pasting the SQL into the SQL Editor. Run it once. It creates the private `arena` schema and the three public functions the browser calls: `arena_state`, `arena_join` and `arena_tap`.
+3. Apply the SQL files in `supabase/migrations/` to a fresh database in timestamp order. They create the private arena tables and the public functions used by the game and crowd controls.
 4. Create a `.env` file in the project root (it is git-ignored, so never commit it):
 
    ```sh
