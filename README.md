@@ -12,8 +12,8 @@ On January 1, 1998, Metro Toronto ended and its six municipalities became one Ci
 
 ## How a game runs
 
-- **Battle:** 60 seconds. Each borough's score comes from taps by people and bots.
-- **Break:** 30 seconds. The lowest-scoring borough is merged into the highest. Its players pick a surviving borough.
+- **Battle:** 30 seconds. Each borough's score comes from taps by people and bots.
+- **Break:** 15 seconds. The lowest-scoring borough is merged into the highest. Its players pick a surviving borough.
 - **Crown:** 30 seconds, once one borough is left. Then a new game starts.
 - **Seats:** every surviving borough has five seats. Bots fill the seats people don't take. Bots are labelled and tap more slowly than people.
 - **Overflow:** if your borough is full, you join another with a free seat. If every seat is taken, you spectate until the next break.
