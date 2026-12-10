@@ -142,7 +142,7 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 #ranks { display: flex; flex-direction: column; gap: 6px; }
 .rank { --fill: 0; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 7px 10px 11px; background: var(--panel); position: relative; isolation: isolate; }
 .rank::after { content: ''; position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--team); transform: scaleX(var(--fill)); transform-origin: left; }
-.rank:first-child:not(.merged) { background: color-mix(in srgb, var(--team) 20%, var(--panel)); }
+.rank.leading { background: color-mix(in srgb, var(--team) 20%, var(--panel)); }
 .rank.mine { outline: 2px solid var(--team); }
 .place { font: 700 0.9rem var(--pixel); color: var(--team); grid-row: span 2; }
 .rank-name { font-weight: 700; font-size: 0.92rem; }

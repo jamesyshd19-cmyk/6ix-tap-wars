@@ -239,7 +239,7 @@ function renderRanking() {
     alive.map((t, i) => {
       const danger = state.phase === 'battle' && alive.length > 1 && i === alive.length - 1 && alive[i - 1]?.score > t.score;
       return `
-      <li class="rank${t.id === mine ? ' mine' : ''}" style="--team:${colorOf(t.id)};--fill:${t.score / top}">
+      <li class="rank${t.score > 0 && t.score === alive[0].score ? ' leading' : ''}${t.id === mine ? ' mine' : ''}" style="--team:${colorOf(t.id)};--fill:${t.score / top}">
         <span class="place">${i + 1}</span>
         <span class="rank-name">${esc(t.name)}${t.id === mine ? ' <em>you</em>' : ''}${danger ? ' <em class="danger">at risk</em>' : ''}</span>
         <b class="score">${num(t.score)}</b>
@@ -300,6 +300,10 @@ function onState(next) {
   state = next;
 
   if (prev) {
+    if (!isScreen && !prev.me?.team && next.me?.team && prev.me?.name) {
+      $('join-error').hidden = true;
+      toast(`A seat opened. You’re playing for ${nameOf(next.me.team)}.`);
+    }
     for (const team of next.teams) {
       const before = prev.teams.find((t) => t.id === team.id);
       if (before && before.owner !== team.owner && team.owner !== team.id) {
