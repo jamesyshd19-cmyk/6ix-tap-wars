@@ -1,3 +1,4 @@
+import {cityMotion} from './city-motion.js';
 import { GEO, project } from './geography.js';
 import { TEAMS } from './copy.js';
 import { boroughLines } from './border-lines.js';
@@ -70,6 +71,6 @@ export function renderMap(teams = [], {winner,loser,phase,previousOwners} = {}) 
   const edges = line(borders,.72) + line(limits,.38);
   const lake = project(-79.34,43.598);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="100%" role="img" aria-label="Toronto territory map. ${summary.join('. ')}." shape-rendering="crispEdges">
-    ${terrain}${land}${edges}<g pointer-events="none">${buildings}${labels.join('')}
+    ${terrain}${land}${edges}${cityMotion()}<g pointer-events="none">${buildings}${labels.join('')}
     <g transform="translate(${lake[0]} ${lake[1]})"><g class="map-label"><text text-anchor="middle" fill="#446a68" font-family="monospace" font-size="9" font-weight="bold" letter-spacing="2">LAKE ONTARIO</text></g></g></g></svg>`;
 }

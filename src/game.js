@@ -1,3 +1,4 @@
+import './city-motion.css';
 import {bindFrontPage} from './front-page.js';
 import {setupSound,tapSound,countdownSound} from './arcade-sound.js';
 import {bindPitch} from './pitch-controls.js';

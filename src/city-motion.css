@@ -1,0 +1,47 @@
+/* Motion for cityMotion(). Only transforms and opacity change, and px here are map
+   units, so everything stays in place as the camera zooms. */
+.city-motion,
+.city-motion * { pointer-events: none; }
+
+/* Rest at each end, then cross slowly. */
+.cm-ferry { animation: cm-crossing 24s ease-in-out var(--cm-clock, 0s) infinite; }
+@keyframes cm-crossing {
+  0%, 10%, 100% { transform: translate(0, 0); }
+  50%, 60% { transform: translate(var(--cm-dx), var(--cm-dy)); }
+}
+
+/* Foam shows behind the boat only once it is well clear of the shore it left. */
+.cm-wake { opacity: 0; animation: 24s linear var(--cm-clock, 0s) infinite; }
+.cm-wake-west { animation-name: cm-wake-out; }
+.cm-wake-east { animation-name: cm-wake-back; }
+@keyframes cm-wake-out {
+  0%, 26% { opacity: 0; }
+  31%, 40% { opacity: .75; }
+  48%, 100% { opacity: 0; }
+}
+@keyframes cm-wake-back {
+  0%, 76% { opacity: 0; }
+  81%, 90% { opacity: .75; }
+  98%, 100% { opacity: 0; }
+}
+
+/* Each cluster swells and fades while drifting a few units, out of step with the others. */
+.cm-ripple { opacity: 0; animation: cm-ripple 8s ease-in-out infinite; }
+.cm-ripple-1 { animation-delay: var(--cm-clock, 0s); }
+.cm-ripple-2 { animation-delay: calc(var(--cm-clock, 0s) - 2.7s); }
+.cm-ripple-3 { animation-delay: calc(var(--cm-clock, 0s) - 5.3s); }
+@keyframes cm-ripple {
+  0%, 100% { opacity: 0; transform: translate(-3px, 0); }
+  50% { opacity: .7; transform: translate(3px, 0); }
+}
+
+/* A still harbour: ferry midway across, soft ripples, nothing fading or moving. */
+@media (prefers-reduced-motion: reduce) {
+  .cm-ferry {
+    animation: none;
+    transform: translate(calc(var(--cm-dx) / 2), calc(var(--cm-dy) / 2));
+  }
+  .cm-wake { animation: none; }
+  .cm-wake-west { opacity: .5; }
+  .cm-ripple { animation: none; opacity: .5; }
+}
