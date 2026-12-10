@@ -32,22 +32,26 @@ export function bindFullscreen(button) {
   document.addEventListener('fullscreenchange', update);
   document.addEventListener('webkitfullscreenchange', update);
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && root.classList.contains('expanded-arena')) exitExpanded();
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (root.classList.contains('map-viewport-open') || document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (root.classList.contains('expanded-arena')) exitExpanded();
   });
   update();
 }
 
 // The corners control expands the map itself, preserving its camera position.
-export function bindMapFullscreen(map, button) {
+export function bindMapFullscreen(map, button, onChange) {
   const nativeTarget = () => document.fullscreenElement || document.webkitFullscreenElement;
   let fallback = false;
   function sync() {
     const expanded = nativeTarget() === map || fallback;
+    const changed = map.classList.contains('map-expanded') !== expanded;
     map.classList.toggle('map-expanded', expanded);
     button.setAttribute('aria-pressed', String(expanded));
     const label = expanded ? 'Exit full-screen map' : 'Full-screen map';
     button.setAttribute('aria-label', label);
     button.title = label;
+    if (changed) onChange();
   }
   function exitFallback() {
     fallback = false;
@@ -77,7 +81,8 @@ export function bindMapFullscreen(map, button) {
         else document.webkitExitFullscreen();
       } else {
         try {
-          if (document.fullscreenEnabled && map.requestFullscreen) await map.requestFullscreen();
+          if (nativeTarget() || document.documentElement.classList.contains('expanded-arena')) expandInViewport();
+          else if (document.fullscreenEnabled && map.requestFullscreen) await map.requestFullscreen();
           else if (document.webkitFullscreenEnabled && map.webkitRequestFullscreen) map.webkitRequestFullscreen();
           else expandInViewport();
         } catch {

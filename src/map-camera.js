@@ -28,9 +28,14 @@ export function bindMapCamera() {
   let zoom = 1;
   let cx = 0.5;
   let cy = 0.5;
+  let inlineCamera = null;
+  let usedPortrait = false;
+  let viewWidth = 1;
+  let viewHeight = 1;
   let drag = null;
   let dragged = false;
   const fullViews = new WeakMap();
+  const portrait = window.matchMedia('(orientation: portrait)');
 
   const controls = document.createElement('div');
   controls.className = 'map-camera';
@@ -43,7 +48,7 @@ export function bindMapCamera() {
     ['fullscreen', 'Full-screen map', 'M4 8V4h4M12 4h4v4M16 12v4h-4M8 16H4v-4'],
   ].map(([action, label, d]) => `<button type="button" data-camera="${action}" aria-label="${label}" title="${label}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg></button>`).join('');
   wrap.append(controls);
-  bindMapFullscreen(wrap, controls.querySelector('[data-camera=fullscreen]'));
+  bindMapFullscreen(wrap, controls.querySelector('[data-camera=fullscreen]'), apply);
 
   // The SVG's own viewBox, remembered before the first change to it.
   function fullView(svg) {
@@ -55,36 +60,56 @@ export function bindMapCamera() {
   }
 
   // Share of its full size that each label is drawn at. Never larger than the full map draws it.
-  function labelScale(svg, w, h) {
-    if (zoom === 1) return 1;
-    const box = svg.getBoundingClientRect();
-    const fit = Math.min(box.width / w, box.height / h); // screen px per unit at 1x
-    let scale = zoom ** (LABEL_GROWTH - 1);
-    if (fit > 0) scale = Math.max(scale, LABEL_MIN_PX / (LABEL_FONT * fit * zoom));
+  function labelScale(apparentZoom, pixelsPerUnit) {
+    if (apparentZoom === 1) return 1;
+    let scale = apparentZoom ** (LABEL_GROWTH - 1);
+    if (pixelsPerUnit > 0) scale = Math.max(scale, LABEL_MIN_PX / (LABEL_FONT * pixelsPerUnit));
     return Math.min(1, scale);
   }
 
   function apply() {
-    const half = 0.5 / zoom;
-    cx = Math.min(1 - half, Math.max(half, cx));
-    cy = Math.min(1 - half, Math.max(half, cy));
+    const expanded = wrap.classList.contains('map-expanded');
+    const fill = expanded && portrait.matches;
+    if (expanded) {
+      inlineCamera ??= { zoom, cx, cy };
+      usedPortrait ||= fill;
+    } else if (inlineCamera) {
+      if (usedPortrait) ({ zoom, cx, cy } = inlineCamera);
+      inlineCamera = null;
+      usedPortrait = false;
+    }
 
     const svg = map.querySelector(':scope > svg');
+    let apparentZoom = zoom;
     if (svg) {
       const [x, y, w, h] = fullView(svg);
-      svg.setAttribute('viewBox', [x + (cx - half) * w, y + (cy - half) * h, w / zoom, h / zoom].join(' '));
+      const box = svg.getBoundingClientRect();
+      const fit = Math.min(box.width / w, box.height / h);
+      const cover = Math.max(box.width / w, box.height / h);
+      const pixelsPerUnit = (fill ? cover : fit) * zoom;
+      // A portrait view sees the whole map height at 1x and a movable slice of its width.
+      viewWidth = (fill && cover > 0 ? Math.min(1, box.width / (cover * w)) : 1) / zoom;
+      viewHeight = (fill && cover > 0 ? Math.min(1, box.height / (cover * h)) : 1) / zoom;
+      const halfWidth = viewWidth / 2;
+      const halfHeight = viewHeight / 2;
+      cx = Math.min(1 - halfWidth, Math.max(halfWidth, cx));
+      cy = Math.min(1 - halfHeight, Math.max(halfHeight, cy));
+      svg.setAttribute('viewBox', [x + (cx - halfWidth) * w, y + (cy - halfHeight) * h, viewWidth * w, viewHeight * h].join(' '));
+      if (fill && fit > 0) apparentZoom = pixelsPerUnit / fit;
       // Each .map-label is drawn around 0 0, its territory anchor, so it shrinks in place.
       // An attribute, not CSS, so every browser scales it about that same point.
-      const scale = `scale(${labelScale(svg, w, h).toFixed(3)})`;
+      const scale = `scale(${labelScale(apparentZoom, pixelsPerUnit).toFixed(3)})`;
       for (const label of svg.querySelectorAll('.map-label')) label.setAttribute('transform', scale);
     }
 
-    wrap.classList.toggle('is-zoomed', zoom > 1);
-    wrap.classList.toggle('map-detail', zoom >= 2);
+    wrap.classList.toggle('is-zoomed', fill || zoom > 1);
+    wrap.classList.toggle('map-detail', apparentZoom >= 2);
     // aria-disabled, unlike disabled, keeps keyboard focus on the button.
     for (const button of controls.children) {
       if (button.dataset.camera === 'fullscreen') continue;
-      const off = button.dataset.camera === 'in' ? zoom >= MAX_ZOOM : zoom <= 1;
+      const atCenter = cx === 0.5 && cy === 0.5;
+      const off = button.dataset.camera === 'in' ? zoom >= MAX_ZOOM
+        : zoom <= 1 && (button.dataset.camera === 'out' || atCenter);
       button.setAttribute('aria-disabled', String(off));
     }
   }
@@ -114,9 +139,9 @@ export function bindMapCamera() {
     if (e.key === '+' || e.key === '=') act('in');
     else if (e.key === '-') act('out');
     else if (e.key === '0' || (e.key === 'Escape' && zoom > 1 && !wrap.classList.contains('map-expanded'))) act('reset');
-    else if (ARROWS[e.key] && zoom > 1) {
-      cx += (ARROWS[e.key][0] * PAN) / zoom;
-      cy += (ARROWS[e.key][1] * PAN) / zoom;
+    else if (ARROWS[e.key] && wrap.classList.contains('is-zoomed')) {
+      cx += ARROWS[e.key][0] * PAN * viewWidth;
+      cy += ARROWS[e.key][1] * PAN * viewHeight;
       apply();
     } else return;
     e.preventDefault();
@@ -125,7 +150,7 @@ export function bindMapCamera() {
   map.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary) return;
     dragged = false;
-    if (zoom > 1 && e.button === 0) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moving: false };
+    if (wrap.classList.contains('is-zoomed') && e.button === 0) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moving: false };
   });
 
   // Listen on window: the pressed borough may be replaced in the middle of a drag.
@@ -146,9 +171,9 @@ export function bindMapCamera() {
     const box = svg?.getBoundingClientRect();
     if (!box?.width || !box.height) return;
     const [, , w, h] = fullView(svg);
-    const fit = Math.min(box.width / w, box.height / h); // screen px per unit at 1x
-    cx -= (e.clientX - drag.x) / (fit * w * zoom);
-    cy -= (e.clientY - drag.y) / (fit * h * zoom);
+    const pixelsPerUnit = Math.min(box.width / (w * viewWidth), box.height / (h * viewHeight));
+    cx -= (e.clientX - drag.x) / (pixelsPerUnit * w);
+    cy -= (e.clientY - drag.y) / (pixelsPerUnit * h);
     drag.x = e.clientX;
     drag.y = e.clientY;
     apply();
