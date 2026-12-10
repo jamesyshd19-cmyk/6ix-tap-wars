@@ -406,6 +406,16 @@ const overviewSites = [
   ['inn', 'etobicoke', -79.5214, 43.6481], ['westHouse', 'etobicoke', -79.5640, 43.7050],
   ['yorkShop', 'york', -79.4850, 43.6920], // Eglinton West
   ['eastYorkHouse', 'east-york', -79.3050, 43.7050], // O'Connor Drive, east of the name
+  // Larger boroughs have room for a few more homes. All sites use the same
+  // silhouette, boundary, label and neighbour-clearance checks as landmarks.
+  ['eastYorkHouse', 'scarborough', -79.220, 43.806], // Malvern
+  ['westHouse', 'scarborough', -79.300, 43.791], // Agincourt
+  ['eastYorkHouse', 'scarborough', -79.178, 43.774], // Highland Creek
+  ['eastYorkHouse', 'scarborough', -79.250, 43.733], // Scarborough Village
+  ['eastYorkHouse', 'north-york', -79.505, 43.764], // Jane and Finch
+  ['westHouse', 'north-york', -79.330, 43.750], // Don Mills
+  ['eastYorkHouse', 'etobicoke', -79.580, 43.735], // Rexdale
+  ['eastYorkHouse', 'etobicoke', -79.550, 43.675], // Central Etobicoke
 ];
 
 // Silhouettes measured from the rendered sprites (alpha ≥ 128, as the baker keeps it) at

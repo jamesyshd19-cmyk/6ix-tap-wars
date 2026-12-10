@@ -475,7 +475,10 @@ async function pick(id) {
   try {
     const result = await join(team.owner, $('nickname').value.trim());
     changingSide = false;
-    if (result?.me?.team && !isScreen) $('tap').focus({preventScroll:true});
+    if (result?.me?.team && !isScreen) {
+      const control = $('tap').disabled ? $('change') : $('tap');
+      control.focus({preventScroll:true});
+    }
     // The server can know about taps this page hasn't seen, and keeps the old side.
     if (seat && result?.me?.team === seat && seat !== team.owner && result.phase === 'battle' && result.me.taps > 0) toast('You can switch sides at the break.');
     else if (result?.me?.team && result.me.team !== team.owner) toast(`${team.name} is full. You joined ${nameOf(result.me.team)}. ${CRIES[result.me.team]}`);
