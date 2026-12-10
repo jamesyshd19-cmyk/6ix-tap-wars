@@ -60,8 +60,8 @@ app.innerHTML = `
       <div class="toast" id="toast" role="status" hidden></div>
     </div>
     <div class="census">
-      <span class="census-item"><i id="icon-human" aria-hidden="true"></i><b id="humans">–</b> humans</span>
-      <span class="census-item"><i id="icon-bot" aria-hidden="true"></i><b id="bots">–</b> bots</span>
+      <span class="census-item"><i id="icon-human" aria-hidden="true"></i><b id="humans">–</b> <span id="human-label">humans</span></span>
+      <span class="census-item"><i id="icon-bot" aria-hidden="true"></i><b id="bots">–</b> <span id="bot-label">bots</span></span>
       <span class="status" id="status" role="status">Connecting…</span>
     </div>
   </section>
@@ -323,8 +323,11 @@ function onState(next) {
   }
 
   const sum = (key) => next.teams.reduce((total, t) => total + (t[key] || 0), 0);
-  $('humans').textContent = num(sum('humans'));
-  $('bots').textContent = num(sum('bots'));
+  for (const kind of ['human','bot']) {
+    const count = sum(kind + 's');
+    $(kind + 's').textContent = num(count);
+    $(kind + '-label').textContent = count === 1 ? kind : kind + 's';
+  }
 
   $('history').textContent = AMALGAMATION_FACTS[(next.round - 1) % AMALGAMATION_FACTS.length];
   renderCountdown();
