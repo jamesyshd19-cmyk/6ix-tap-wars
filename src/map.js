@@ -35,6 +35,8 @@ function outline(sequence) {
 }
 
 const colors = new Map(districts.map(([id,,color]) => [id,color]));
+const names = new Map(districts.map(([id,name]) => [id,name]));
+const ownerCodes = { etobicoke: 'ET', york: 'YK', 'north-york': 'NY', toronto: 'TO', 'east-york': 'EY', scarborough: 'SC' };
 const paths = districts.map(district => outline(district[5]));
 const ink = '#162740';
 
@@ -75,25 +77,35 @@ export function sprite(kind) {
 }
 
 export function renderMap(teams = [], {winner,loser,phase,previousOwners} = {}) {
-  const owners = new Map(teams.map(team => [team.id,team.owner]));
+  const owners = new Map(teams.filter(team => colors.has(team.owner)).map(team => [team.id,team.owner]));
+  const summary = districts.map(([id,name]) => {
+    const owner = owners.get(id) ?? id;
+    return owner === id ? `${name} holds its home territory` : `${name} is held by ${names.get(owner)}`;
+  }).join('. ');
+  const crown = phase === 'crown' && names.has(winner) ? ` ${names.get(winner)} holds the crown.` : '';
   const land = districts.map(([id,name,color],i) => {
-    const owner = colors.has(owners.get(id)) ? owners.get(id) : id;
+    const owner = owners.get(id) ?? id;
     const classes = [owner !== id && 'captured', phase !== 'battle' && winner === id && 'winner',
       phase !== 'battle' && loser === id && 'loser'].filter(Boolean).join(' ');
     const justCaptured = phase !== 'battle' && loser && owner === winner &&
       (id === loser || previousOwners?.[id] === loser);
     const overlay = justCaptured ? `<path class="capture-wipe" d="${paths[i]}" fill="${colors.get(loser)}" pointer-events="none"/>` : '';
-    return `<path data-borough="${id}" class="${classes}" d="${paths[i]}" fill="${colors.get(owner) || color}" stroke="${ink}" stroke-width="2"><title>${name} · ${districts.find(d=>d[0]===owner)[1]}</title></path>${overlay}`;
+    return `<path data-borough="${id}" class="${classes}" d="${paths[i]}" fill="${colors.get(owner) || color}" stroke="${ink}" stroke-width="2"><title>${name} · ${names.get(owner)}</title></path>${overlay}`;
   }).join('');
-  const labels = districts.map(([,name,,x,y]) => {
+  const labels = districts.map(([id,name,,x,y]) => {
     const w = name.length * 5.5 + 8;
-    return `<g transform="translate(${x} ${y})"><rect x="${-w/2}" y="-7" width="${w}" height="12" fill="${ink}"/><text y="2" fill="#fff4db" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="8.5">${name.toUpperCase()}</text></g>`;
+    const owner = owners.get(id) ?? id;
+    // Keep the name and its owner on one line in the shallow central boroughs.
+    const tagWidth = owner === id ? 0 : 26;
+    const left = -Math.round((w + tagWidth) / 2);
+    const tag = tagWidth ? `<g transform="translate(${left + w} -7)"><rect width="${tagWidth}" height="12" fill="#fff4db"/><path fill="${ink}" d="M2 2h7v4H4v4H2z"/><text x="17" y="10" text-anchor="middle" font-size="11" fill="${ink}">${ownerCodes[owner]}</text></g>` : '';
+    return `<g transform="translate(${x} ${y})" font-family="monospace" font-weight="bold"><rect x="${left}" y="-7" width="${w}" height="12" fill="${ink}"/><text x="${left + w/2}" y="2" fill="#fff4db" text-anchor="middle" font-size="8.5">${name.toUpperCase()}</text>${tag}</g>`;
   }).join('');
   const ripples = Array.from({length:72},(_,i)=>{
     const x = (i*53)%410, y = 20+(i*31)%174;
     return `M${x} ${y}h7v1h-7z`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 201" width="100%" role="img" aria-label="Toronto territory map showing current ownership of six boroughs" shape-rendering="crispEdges">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 201" width="100%" role="img" aria-label="Toronto territory map. ${summary}.${crown}" shape-rendering="crispEdges">
     <rect width="420" height="201" fill="#1a354b"/><path d="${ripples}" fill="#35576a"/>
     <path fill="#293e40" d="M0 0h420v48h-9v10h-14V54L300 66 180 101 64 148 18 162H8v7H0z"/><path fill="#39534e" d="M9 92h8v2H9zm90-55h8v2h-8zm58-6h8v2h-8zm63-13h8v2h-8zm74-7h8v2h-8z"/>
     <g transform="translate(0 5)" fill="#597484" stroke="${ink}" stroke-width="2">${paths.map(d=>`<path d="${d}"/>`).join('')}</g>
