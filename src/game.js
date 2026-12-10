@@ -71,6 +71,10 @@ app.innerHTML = `
     <form class="picker" id="picker">
       <h2>Pick your borough</h2>
       <p class="join-instructions">Choose a colour, then tap for your side. Highest score takes the lowest borough’s land.</p>
+      <label class="nick">
+        <span>Nickname <em>(optional)</em></span>
+        <input id="nickname" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="Anonymous raccoon">
+      </label>
       <div class="boroughs">
         ${TEAMS.map((t) => `
           <button type="button" class="borough" data-team="${t.id}" style="--team:${t.color}" aria-pressed="false" disabled>
@@ -78,10 +82,6 @@ app.innerHTML = `
             <small>connecting</small>
           </button>`).join('')}
       </div>
-      <label class="nick">
-        <span>Nickname <em>(optional)</em></span>
-        <input id="nickname" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="Anonymous raccoon">
-      </label>
       <p class="join-error" id="join-error" role="alert" hidden></p>
     </form>
     <div class="dock" id="dock" hidden>
@@ -344,9 +344,10 @@ async function pick(id) {
   try {
     const result = await join(team.owner, $('nickname').value.trim());
     changingSide = false;
+    if (result?.me?.team && !isScreen) $('tap').focus({preventScroll:true});
     if (result?.me?.team && result.me.team !== team.owner) toast(`${team.name} is full. You joined ${nameOf(result.me.team)}.`);
     else if (result && !result.me.team) {
-      $('join-error').textContent = 'You’re spectating. Every seat is taken. Try again at the break.';
+      $('join-error').textContent = 'You’re on the waitlist. Watch the battle and keep this page open for the next seat.';
       $('join-error').hidden = false;
     }
   } catch (error) {

@@ -1,19 +1,31 @@
 # 6ix Tap Wars · Megacity Royale
 
-A browser tap game for one shared Toronto arena. Pick a borough, tap, and fight for the crown. Scores come from the server, not your device clock.
+Toronto merged in 1998. Tonight it happens every battle.
 
-**Status:** in progress. The arena and multiplayer contracts are defined in [PLAN.md](PLAN.md). Game screens, live client and database are still being built.
+One shared arena in the browser. Pick a borough, tap, and fight for the crown. Supabase validates taps and keeps the official score and clock.
+
+[Play on your phone](https://6ix-tap-wars.vercel.app) · [Open the live projector](https://6ix-tap-wars.vercel.app/?screen=1)
 
 ## Background
 
-Toronto merged in 1998. On January 1, 1998, Metro Toronto ended and its six municipalities became one City of Toronto: East York, Etobicoke, North York, Scarborough, Toronto and York. Source: [City of Toronto Archives](https://www.toronto.ca/city-government/accountability-operations-customer-service/access-city-information-or-records/city-of-toronto-archives/whats-in-the-archives/research-by-topic/resources-on-former-municipalities/). The borough rally cries in the game are original flavour text, not official slogans.
+On January 1, 1998, Metro Toronto ended and its six municipalities became one City of Toronto: East York, Etobicoke, North York, Scarborough, Toronto and York. Source: [City of Toronto Archives](https://www.toronto.ca/city-government/accountability-operations-customer-service/access-city-information-or-records/city-of-toronto-archives/whats-in-the-archives/research-by-topic/resources-on-former-municipalities/). The borough rally cries in the game are original flavour text, not official slogans.
 
-## How it works
+## How a game runs
 
-- Static Vite site, deployed on Vercel.
-- Supabase anonymous auth and Postgres functions decide every score.
-- The browser polls the arena state every 2 seconds.
-- Bots are labelled and slower than humans.
+- **Battle:** 60 seconds. Each borough's score comes from taps by people and bots.
+- **Break:** 30 seconds. The lowest-scoring borough is merged into the highest. Its players pick a surviving borough.
+- **Crown:** 30 seconds, once one borough is left. Then a new game starts.
+- **Seats:** every surviving borough has five seats. Bots fill the seats people don't take. Bots are labelled and tap more slowly than people.
+- **Overflow:** if your borough is full, you join another with a free seat. If every seat is taken, you spectate until the next break.
+- **Leases:** a seat is held for 30 seconds without a call. After that, a bot can take it back.
+
+## Projector and phones
+
+1. Open `/?screen=1` on the projector. This view has no controls. It shows the live ranking, the countdown and a QR code.
+2. Players scan the QR code, optionally enter a nickname, then pick a borough (up to 16 characters). Without one, they get a generated name.
+3. Players tap the pad to score. The server caps the scoring rate.
+
+Open `/?demo=1` for an accelerated, clearly labelled bots-only demonstration. This display runs locally and the QR code points players to the live game.
 
 ## Run locally
 
@@ -25,33 +37,45 @@ npm run dev     # local dev server
 npm run build   # production build into dist/
 ```
 
-Set these in a local `.env` file (never commit it):
+### Supabase setup (once per project)
 
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
+1. Create a Supabase project.
+2. In Authentication settings, turn on **anonymous sign-ins**. The browser signs each player in anonymously. Without this, joining fails.
+3. Apply the migration in `supabase/migrations/` to a fresh database, using the Supabase CLI or by pasting the SQL into the SQL Editor. Run it once. It creates the private `arena` schema and the three public functions the browser calls: `arena_state`, `arena_join` and `arena_tap`.
+4. Create a `.env` file in the project root (it is git-ignored, so never commit it):
 
-Use only the public anon key in the browser. Keep all other secrets out of the repo.
+   ```sh
+   VITE_SUPABASE_URL=https://your-project.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-public-anon-key
+   ```
 
-## Playing on a projector (planned flow, not built yet)
+Use only the public anon key in the browser. Never put the service-role key or any other secret in the repo or in `VITE_` variables. For a Vercel deployment, add the same two variables in the project settings before building.
 
-1. Start the app and open `/?screen=1` on the projector or big screen. This is the scoreboard view with a QR code.
-2. Players scan the QR code on their phones and pick a borough. A nickname is optional.
-3. Tap the pad on a phone to score. On a laptop, Space or Enter also taps.
-4. When a battle ends, the screen shows the winner, the break and then the crown. Use "New game" to start again.
+## Controls
 
-## Checks before a demo
+**Mouse or touch:** click or tap a borough button (or its land on the map) to join. Tap the big pad to score.
 
-- **Keyboard:** Tab reaches the borough choices, the nickname field, Join and the tap control. Space or Enter taps. Focus is always visible.
-- **Phone:** the tap pad is large, the layout fits a phone width with no horizontal scroll, and the QR code scans from a few metres away.
-- **Accessibility:** text meets contrast on the dark background. With reduced motion turned on in the OS, animations stop or calm down.
-- **Offline:** if the connection drops, the status line says so and the app keeps retrying.
+**Keyboard:**
 
-Not yet checked. Add results here once the screens exist.
+- Tab moves through the borough buttons and the nickname field. Choosing a borough with Enter or Space joins it. The nickname is read at that moment, so type it first.
+- Tab to **Change side** to pick a different borough.
+- Tab to the tap pad during a battle. Press Space or Enter to tap. Holding the key does not auto-repeat.
+- Focus is shown with a visible outline.
+
+There is no separate Join button. Picking a borough joins it.
+
+## Verification
+
+The production site was tested with two independent Chrome sessions. A phone-sized player joined Etobicoke and scored four taps. The projector displayed the same nickname and four taps. The page fit a 390-pixel viewport, and the QR rendered. Physical phone feel and scanning distance depend on the device and room setup.
 
 ## Layout
 
-- `PLAN.md`: contracts and ownership
-- `index.html`: entry page
-- `src/copy.js`: player-facing text, team list and City-sourced facts
-- `public/crown.svg`: icon
-- `supabase/`: database and functions (in progress)
+- `PLAN.md`: the contracts between parts of the game
+- `index.html`: entry page and metadata
+- `src/game.js`: screen layout, rankings, controls and effects
+- `src/live.js`: connection to Supabase, polling, joins and taps
+- `src/map.js`: map artwork and sprites
+- `src/copy.js`: player-facing text, borough list and City-sourced facts
+- `src/game.css`, `src/effects.css`: styles and animations
+- `public/`: icon and social card
+- `supabase/migrations/`: database schema, game rules and public functions
