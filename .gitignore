@@ -7,3 +7,4 @@ node_modules/
 dist/
 supabase/.temp/
 .codex-cleanup.jsonl
+.vercel

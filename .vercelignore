@@ -1,0 +1,8 @@
+.git
+.env*
+work
+HANDOFF.md
+.DS_Store
+node_modules
+supabase
+.codex-cleanup.jsonl
