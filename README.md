@@ -37,7 +37,7 @@ When a real game crowns its winner, **Hot off the press** prints a 1080 × 1350 
 
 ## Run locally
 
-Requirements: Node.js and npm.
+Requirements: Node.js 22.12 or later, and npm.
 
 ```sh
 npm install
